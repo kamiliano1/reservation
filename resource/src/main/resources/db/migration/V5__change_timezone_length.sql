@@ -1,0 +1,2 @@
+ALTER TABLE resources
+    ALTER COLUMN timezone TYPE VARCHAR(50) ;
