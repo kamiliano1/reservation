@@ -13,7 +13,8 @@ public record ResourceResponse(
         ResourceType type,
         BigDecimal hourlyPrice,
         LocalTime openTime,
-        LocalTime closeTime
+        LocalTime closeTime,
+        String timezone
 ) {
 
 
@@ -24,6 +25,8 @@ public record ResourceResponse(
                 resource.getType(),
                 resource.getHourlyPrice(),
                 resource.getOpenTime(),
-                resource.getCloseTime());
+                resource.getCloseTime(),
+                resource.getTimezone()
+        );
     }
 }

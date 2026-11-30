@@ -45,4 +45,7 @@ public class Resource {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private Instant updatedAt;
+
+    @Column(length = 50)
+    private String timezone = "UTC";
 }

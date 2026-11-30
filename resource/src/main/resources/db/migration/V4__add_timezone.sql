@@ -1,0 +1,2 @@
+ALTER TABLE resources
+    ADD COLUMN timezone VARCHAR(30) NOT NULL DEFAULT 'UTC';

@@ -4,12 +4,17 @@ import com.reservation.resource.dto.ResourceRequest;
 import com.reservation.resource.dto.ResourceResponse;
 import com.reservation.resource.entity.Resource;
 import com.reservation.resource.exception.ResourceNotFoundException;
+import com.reservation.resource.exception.WrongZoneException;
 import com.reservation.resource.repository.ResourceRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.DateTimeException;
+import java.time.ZoneId;
+import java.time.zone.ZoneRulesException;
 import java.util.List;
+import java.util.Set;
 
 
 @Service
@@ -24,15 +29,25 @@ public class ResourceService {
         }
     }
 
+    private void validateTimezone(ResourceRequest request) {
+        if (request.timezone() == null) return;
+        Set<String> zoneIds = ZoneId.getAvailableZoneIds();
+        if (!zoneIds.contains(request.timezone())) {
+            throw new WrongZoneException(request.timezone());
+        }
+    }
+
     private void applyRequest(Resource resource, ResourceRequest request) {
         resource.setName(request.name());
         resource.setType(request.type());
         resource.setHourlyPrice(request.hourlyPrice());
         resource.setOpenTime(request.openTime());
         resource.setCloseTime(request.closeTime());
+        resource.setTimezone(request.timezone() == null ? "UTC" : request.timezone());
     }
 
     public ResourceResponse create(ResourceRequest request) {
+        validateTimezone(request);
         validateHours(request);
         Resource resource = new Resource();
         applyRequest(resource, request);
@@ -42,6 +57,7 @@ public class ResourceService {
 
     @Transactional
     public ResourceResponse update(Long id, ResourceRequest request) {
+        validateTimezone(request);
         validateHours(request);
         Resource resource = repository.findByIdAndActiveTrue(id)
                 .orElseThrow(() -> new ResourceNotFoundException(id));
