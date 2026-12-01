@@ -43,7 +43,7 @@ public class ResourceService {
         resource.setHourlyPrice(request.hourlyPrice());
         resource.setOpenTime(request.openTime());
         resource.setCloseTime(request.closeTime());
-        resource.setTimezone(request.timezone() == null ? "UTC" : request.timezone());
+        resource.setTimezone(request.timezone());
     }
 
     public ResourceResponse create(ResourceRequest request) {

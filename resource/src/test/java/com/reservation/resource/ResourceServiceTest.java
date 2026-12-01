@@ -5,10 +5,17 @@ import com.reservation.resource.dto.ResourceResponse;
 import com.reservation.resource.entity.Resource;
 import com.reservation.resource.entity.ResourceType;
 import com.reservation.resource.exception.ResourceNotFoundException;
+import com.reservation.resource.exception.WrongZoneException;
 import com.reservation.resource.repository.ResourceRepository;
 import com.reservation.resource.service.ResourceService;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -16,7 +23,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import java.math.BigDecimal;
 import java.time.LocalTime;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,6 +43,9 @@ public class ResourceServiceTest {
     @Autowired
     ResourceRepository repository;
 
+    @Autowired
+    Validator validator;
+
     @BeforeEach
     void cleanDatabase() {
         repository.deleteAll();
@@ -41,17 +53,22 @@ public class ResourceServiceTest {
 
     private ResourceRequest request() {
         return new ResourceRequest("Name", ResourceType.DESK,
-                new BigDecimal("60.00"), LocalTime.of(9, 0), LocalTime.of(13, 0));
+                new BigDecimal("60.00"), LocalTime.of(9, 0), LocalTime.of(13, 0), "UTC");
     }
 
     private ResourceRequest request(LocalTime open, LocalTime close) {
         return new ResourceRequest("Name", ResourceType.DESK,
-                new BigDecimal("60.00"), open, close);
+                new BigDecimal("60.00"), open, close, "UTC");
     }
 
     private ResourceRequest request(String name, BigDecimal hourlyPrice, LocalTime open, LocalTime close) {
         return new ResourceRequest(name, ResourceType.DESK,
-                hourlyPrice, open, close);
+                hourlyPrice, open, close, "UTC");
+    }
+
+    private ResourceRequest request(String timezone) {
+        return new ResourceRequest("Name", ResourceType.DESK,
+                new BigDecimal("60.00"), LocalTime.of(9, 0), LocalTime.of(13, 0), timezone);
     }
 
     @Test
@@ -212,9 +229,81 @@ public class ResourceServiceTest {
         resource.setHourlyPrice(BigDecimal.valueOf(100));
         resource.setOpenTime(LocalTime.of(11, 0));
         resource.setCloseTime(LocalTime.of(9, 0));
+        resource.setTimezone("UTC");
         // when + then
         assertThatThrownBy(() -> repository.saveAndFlush(resource))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("chk_hours");
     }
+
+    @Test
+    void createsResourceWithGivenTimezone() {
+        // given + when
+        ResourceResponse result = service.create(request("Europe/Warsaw"));
+        // when
+        assertThat(result.timezone()).isEqualTo("Europe/Warsaw");
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"UTCv2", "GMTaa+01:00"})
+    void throwsWhenTimezoneIsWrong(String timezone) {
+        // given + when + then
+        assertThatThrownBy(() -> service.create(request(timezone)))
+                .isInstanceOf(WrongZoneException.class)
+                .hasMessageContaining(timezone);
+        assertThat(repository.findAll()).isEmpty();
+    }
+
+    @Test
+    void updatesTimezone() {
+        // given
+        ResourceResponse created = service.create(request());
+        ResourceRequest updated = request("America/Argentina/ComodRivadavia");
+        Long id = created.id();
+        // when
+        service.update(id, updated);
+        Resource resource = repository.findById(id).orElseThrow();
+        // then
+        assertThat(resource.getTimezone()).isEqualTo("America/Argentina/ComodRivadavia");
+
+    }
+
+    @Test
+    void throwWhenResourceUpdatedWithWrongTimezone() {
+        // given
+        ResourceResponse created = service.create(request("Europe/Warsaw"));
+        ResourceRequest requestWrongTimezone = request("UTCv2");
+        Long id = created.id();
+        // when + then
+        assertThatThrownBy(() -> service.update(id, requestWrongTimezone))
+                .isInstanceOf(WrongZoneException.class)
+                .hasMessageContaining("UTCv2");
+        Resource resource = repository.findById(id).orElseThrow();
+        assertThat(resource.getTimezone()).isEqualTo("Europe/Warsaw");
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void rejectsMissingTimezone(String timezone) {
+        // given
+        ResourceRequest request = request(timezone);
+        // when
+        Set<ConstraintViolation<ResourceRequest>> violations = validator.validate(request);
+        // then
+        assertThat(violations)
+                .extracting(viol -> viol.getPropertyPath()
+                        .toString()).containsExactly("timezone");
+    }
+
+    @Test
+    void acceptsValidRequest() {
+        // given
+        ResourceRequest request = request("Europe/Warsaw");
+        // when
+        Set<ConstraintViolation<ResourceRequest>> violations = validator.validate(request);
+        // then
+        assertThat(violations).isEmpty();
+    }
+
 }

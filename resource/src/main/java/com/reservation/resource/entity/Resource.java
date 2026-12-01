@@ -47,5 +47,5 @@ public class Resource {
     private Instant updatedAt;
 
     @Column(length = 50)
-    private String timezone = "UTC";
+    private String timezone;
 }

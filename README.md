@@ -82,13 +82,14 @@ Create a new resource.
 
 ##### Request Body
 
-| Parameter   | Type      | Required | Description                                            |
-|-------------|-----------|----------|--------------------------------------------------------|
-| name        | string    | Yes      | Full display name                                      |
-| type        | enum      | Yes      | `TENNIS_COURT`, `MEETING_ROOM`, `DESK`, `FITNESS_ROOM` |
-| hourlyPrice | Decimal   | Yes      | Price for one hour                                     |
-| openTime    | LocalTime | Yes      | Opening time for resource                              |
-| closeTime   | LocalTime | Yes      | Closing time for resource                              |
+| Parameter   | Type      | Required | Description                                                            |
+|-------------|-----------|----------|------------------------------------------------------------------------|
+| name        | string    | Yes      | Full display name                                                      |
+| type        | enum      | Yes      | `TENNIS_COURT`, `MEETING_ROOM`, `DESK`, `FITNESS_ROOM`                 |
+| hourlyPrice | Decimal   | Yes      | Price for one hour                                                     |
+| openTime    | LocalTime | Yes      | Opening time for resource                                              |
+| closeTime   | LocalTime | Yes      | Closing time for resource                                              |
+| timezone    | string    | Yes      | Timezone for resource, timezone name must be valid without time +01:00 |
 
 ##### Example Request
 
@@ -101,6 +102,7 @@ curl -X POST http://localhost:8081/api/resources \
     "hourlyPrice": 100,
     "openTime":"11:00",
     "closeTime":"15:00"
+    "timezone":"Europe/Warsaw"
   }'
 ```
 
@@ -117,7 +119,8 @@ Location: http://localhost:8081/api/resources/62
   "type": "TENNIS_COURT",
   "hourlyPrice": 100,
   "openTime": "11:00:00",
-  "closeTime": "15:00:00"
+  "closeTime": "15:00:00",
+  "timezone": "Europe/Warsaw"
 }
 ```
 

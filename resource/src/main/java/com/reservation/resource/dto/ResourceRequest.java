@@ -12,6 +12,6 @@ public record ResourceRequest(
         @NotNull @DecimalMin("0") @DecimalMax("100000") BigDecimal hourlyPrice,
         @NotNull LocalTime openTime,
         @NotNull LocalTime closeTime,
-        String timezone
+        @NotBlank @Size(max = 50) String timezone
 ) {
 }
