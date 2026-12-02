@@ -11,7 +11,8 @@ public record ResourceDto(
         ResourceType type,
         BigDecimal hourlyPrice,
         LocalTime openTime,
-        LocalTime closeTime
+        LocalTime closeTime,
+        String timezone
 ) {
 }
 

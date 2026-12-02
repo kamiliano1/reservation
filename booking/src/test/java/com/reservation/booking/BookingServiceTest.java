@@ -65,7 +65,9 @@ public class BookingServiceTest {
         when(resourceLookup
                 .getResource(12L))
                 .thenReturn(resource(12L, 8, 20));
-
+        when(resourceLookup
+                .getResource(70L))
+                .thenReturn(resource());
 
     }
 
@@ -74,13 +76,31 @@ public class BookingServiceTest {
                 ResourceType.TENNIS_COURT,
                 new BigDecimal("100.00"),
                 LocalTime.of(open, 0),
-                LocalTime.of(close, 0));
+                LocalTime.of(close, 0),
+                "UTC");
+    }
+
+    private ResourceDto resource() {
+        return new ResourceDto(70L, "TennisCourt 1st",
+                ResourceType.TENNIS_COURT,
+                new BigDecimal("100.00"),
+                LocalTime.of(8, 0),
+                LocalTime.of(20, 0),
+                "Europe/Warsaw");
     }
 
     private BookingRequest booking(Long resourceId, long fromHour, long toHour) {
         Instant start = DAY.plus(fromHour, ChronoUnit.HOURS);
         Instant end = DAY.plus(toHour, ChronoUnit.HOURS);
         return new BookingRequest(resourceId, "testUser", start, end);
+    }
+
+
+    private BookingRequest bookingOn(String day, long fromUtcHour, long toUtcHour) {
+        Instant startDate = Instant.parse(day);
+        Instant start = startDate.plus(fromUtcHour, ChronoUnit.HOURS);
+        Instant end = startDate.plus(toUtcHour, ChronoUnit.HOURS);
+        return new BookingRequest(70L, "testUser", start, end);
     }
 
 
@@ -340,6 +360,69 @@ public class BookingServiceTest {
     void throwWhenBookingTillMidnight() {
         assertThatThrownBy(() -> service.create(booking(11L, 8, 24)))
                 .isInstanceOf(BookingNotSameDayException.class);
+        assertThat(repository.findAll()).isEmpty();
+    }
+
+
+    // season is only used to display test result
+    // Winter from 18 till 19 it's 19-20 local time and resource is open
+    @ParameterizedTest(name = "{0}: from {2}:00Z to {3}:00Z")
+    @CsvSource(value = {
+            "winter,2027-01-15T00:00:00Z,7,9",
+            "winter,2027-01-15T00:00:00Z,18,19",
+            "summer,2027-07-15T00:00:00Z,6,8",
+            "summer,2027-07-15T00:00:00Z,17,18"
+    })
+    void acceptsBookingInsideOpeningHoursInResourceTimezone(String season, String day, int from, int to) {
+        // given + when
+        service.create(bookingOn(day, from, to));
+        // then
+        assertThat(repository.findAll()).hasSize(1);
+    }
+
+    // season is only used to display test result
+    // Summer from 18 till 19 it's 20-21 local time and resource is close
+    @ParameterizedTest(name = "{0}: from {2}:00Z to {3}:00Z")
+    @CsvSource(value = {
+            "winter, 2027-01-15T00:00:00Z, 6, 8",
+            "winter, 2027-01-15T00:00:00Z, 19, 20",
+            "summer, 2027-07-15T00:00:00Z, 5, 7",
+            "summer, 2027-07-15T00:00:00Z, 18, 19"
+    })
+    void rejectsBookingOutsideOpeningHoursInResourceTimezone(String season, String day, int from, int to) {
+        // given + when + then
+        assertThatThrownBy(() -> service.create(bookingOn(day, from, to)))
+                .isInstanceOf(BookingOutsideOpeningHoursException.class)
+                .hasMessageContaining(resource().timezone());
+        assertThat(repository.findAll()).isEmpty();
+    }
+
+    @Test
+    void rejectsBookingCrossingMidnightInResourceTimezone() {
+        // given
+        Instant start = Instant.parse("2027-01-15T22:30:00Z");
+        Instant end = Instant.parse("2027-01-15T23:30:00Z");
+        BookingRequest request = new BookingRequest(70L, "testUser", start, end);
+        // when + then
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(BookingNotSameDayException.class);
+        assertThat(repository.findAll()).isEmpty();
+    }
+
+
+    @Test
+    void sameBookingTimeInWinter() {
+        // given + when
+        service.create(bookingOn("2027-01-15T00:00:00Z", 18, 19));
+        // then
+        assertThat(repository.findAll()).hasSize(1);
+    }
+
+    @Test
+    void sameBookingTimeInSummer() {
+        assertThatThrownBy(() -> service.create(bookingOn("2027-07-15T00:00:00Z", 18, 19)))
+                .isInstanceOf(BookingOutsideOpeningHoursException.class)
+                .hasMessageContaining(resource().timezone());
         assertThat(repository.findAll()).isEmpty();
     }
 }

@@ -23,7 +23,6 @@ Resource service is completed. Booking service is in progress.
     - Everyone can cancel other booking
     - Pending is not disappear automatically
     - Booking must end before 24:00 the same day
-    - Time only in UTC Zone
 
 ## Getting started
 
@@ -38,6 +37,16 @@ Working Resource Service address: `RESOURCE_SERVICE_URL`
   `export POSTGRES_USER=... export POSTGRES_PASSWORD=...` the same as in root directory
 - In resource folder run `mvn spring-boot:run`
 - API works on http://localhost:8081
+
+## Services
+
+### Resource
+
+- Using service user can create resource for further booking
+
+### Booking
+
+- Booking must be in resource opening time included Resource timezone.
 
 ## API
 

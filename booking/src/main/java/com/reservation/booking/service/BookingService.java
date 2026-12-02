@@ -40,17 +40,18 @@ public class BookingService {
 
     private void validateOpeningHours(BookingRequest request, ResourceDto resource) {
 
-        ZonedDateTime start = request.startTime().atZone(ZoneOffset.UTC);
+        ZoneId zone = ZoneId.of(resource.timezone());
+        ZonedDateTime start = request.startTime().atZone(zone);
         LocalDate startDate = start.toLocalDate();
         LocalTime startTime = start.toLocalTime();
-        ZonedDateTime end = request.endTime().atZone(ZoneOffset.UTC);
+        ZonedDateTime end = request.endTime().atZone(zone);
         LocalDate endDate = end.toLocalDate();
         LocalTime endTime = end.toLocalTime();
         if (!startDate.isEqual(endDate)) {
             throw new BookingNotSameDayException();
         }
         if (startTime.isBefore(resource.openTime()) || endTime.isAfter(resource.closeTime())) {
-            throw new BookingOutsideOpeningHoursException(resource.openTime(), resource.closeTime());
+            throw new BookingOutsideOpeningHoursException(resource.openTime(), resource.closeTime(), resource.timezone());
         }
     }
 
