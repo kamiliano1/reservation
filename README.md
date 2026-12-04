@@ -23,6 +23,8 @@ Resource service is completed. Booking service is in progress.
     - Everyone can cancel other booking
     - Pending is not disappear automatically
     - Booking must end before 24:00 the same day
+    - After TTL 15 minutes Pending booking is switching to EXPIRED and reservation is again available
+    - Default values: booking.pending-ttl: 15m, booking.expiration-interval: 60s
 
 ## Getting started
 
