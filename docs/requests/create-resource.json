@@ -1,0 +1,8 @@
+{
+  "name": "Conference Room",
+  "type": "MEETING_ROOM",
+  "hourlyPrice": 100.0,
+  "openTime": "10:00",
+  "closeTime": "15:00",
+  "timezone": "UTC"
+}
