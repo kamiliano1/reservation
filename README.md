@@ -9,22 +9,43 @@ Java 21, Spring Boot 4, PostgreSQL, Spring Data JPA/Hibernate, Maven, Lombok, Fl
 
 ## Status
 
-Resource service is completed. Booking service is in progress.
+- Resource service is completed.
+- Booking service is completed.
+- Docker compose is completed.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Client[Postman / client]
+    Resource[resource-service :8081]
+    Booking[booking-service :8082]
+
+    subgraph PG[Postgres :5432]
+        RDB[(resource_db)]
+        BDB[(booking_db)]
+    end
+
+    Client --> Resource
+    Client --> Booking
+    Booking -->|GET /api/resources/id| Resource
+    Resource --> RDB
+    Booking --> BDB
+```
+
+One Postgres instance with two databases is a simplification for this project. Each service owns its database and there
+are no foreign keys between them.
 
 ## Plan
-
-- Reservation confirmation
-- Switch to Expired after 10 minutes of not completed it
 
 ## Limitations
 
 - Booking
     - UserId comes from Request, not Keycloak
     - Everyone can cancel other booking
-    - Pending is not disappear automatically
     - Booking must end before 24:00 the same day
     - After TTL 15 minutes Pending booking is switching to EXPIRED and reservation is again available
-    - Default values: booking.pending-ttl: 15m, booking.expiration-interval: 60s
+    - Default values: `booking.pending-ttl: 15m`, `booking.expiration-interval: 60s`
 
 ## Getting started
 
@@ -32,13 +53,124 @@ Requirements: Java 21, Docker, Maven.
 Working Resource Service address: `RESOURCE_SERVICE_URL`
 
 - Download or clone repository `git clone https://github.com/kamiliano1/reservation.git`
-- Copy `.env.example` as `.env` set `POSTGRES_PASSWORD` and `POSTGRES_USER` in root directory, `copy .env.example .env`
-  in Windows, `cp .env.example .env` in Linux/Mac,
-- Start docker `docker compose up -d` during first start `docker/postgres/init.sql` creates `booking_db`
-- Set up environmental variables for Windows `$env:POSTGRES_USER="..." $env:POSTGRES_PASSWORD="..."`, Linux/Mac
-  `export POSTGRES_USER=... export POSTGRES_PASSWORD=...` the same as in root directory
-- In resource folder run `mvn spring-boot:run`
-- API works on http://localhost:8081
+
+### Running with Docker
+
+#### Requirements
+
+- Docker Desktop is the only requirement (Java and Maven are not needed, the services are built inside Docker).
+
+#### Configuration
+
+- Copy `.env.example` to `.env`:
+    - Windows: `copy .env.example .env`
+    - Linux/Mac: `cp .env.example .env`
+- Set `POSTGRES_USER` and `POSTGRES_PASSWORD`. The `.env` file is not committed to the repository because it holds
+  sensitive data.
+
+#### Start
+
+- In the repository root (the directory with `docker-compose.yaml`) run:
+
+```bash
+docker compose up -d --build
+```
+
+- The first run takes longer because dependencies have to be downloaded. The `-d` flag runs the containers in the
+  background.
+
+#### Checking that everything works
+
+- `resource-service` runs on port 8081, `booking-service` on 8082 and Postgres on 5432.
+- `docker compose ps` should show the database as `healthy`.
+- `docker compose logs -f booking` follows the logs of `booking-service`.
+
+#### Quick test
+
+Run the commands from the repository root. The request bodies are stored in `docs/requests/`. You can also send them
+with Postman. In Windows PowerShell use `curl.exe` instead of `curl` (plain `curl` is an alias for a different command).
+
+**1. Create a resource**
+
+Postman: `POST http://localhost:8081/api/resources`
+
+```json
+{
+  "name": "Conference Room",
+  "type": "MEETING_ROOM",
+  "hourlyPrice": 100.0,
+  "openTime": "10:00",
+  "closeTime": "15:00",
+  "timezone": "UTC"
+}
+```
+
+curl:
+
+```bash
+curl -X POST http://localhost:8081/api/resources -H "Content-Type: application/json" --data @docs/requests/create-resource.json
+```
+
+**2. Book the resource**
+
+Use the `id` returned in the previous response as `resourceId` and a date in the future. The booking must fit in the
+opening hours of the resource, in the resource's time zone.
+
+Postman: `POST http://localhost:8082/api/bookings`
+
+```json
+{
+  "userId": "John",
+  "resourceId": 1,
+  "startTime": "2029-01-01T11:00:00Z",
+  "endTime": "2029-01-01T12:00:00Z"
+}
+```
+
+curl:
+
+```bash
+curl -X POST http://localhost:8082/api/bookings -H "Content-Type: application/json" --data @docs/requests/create-booking.json
+```
+
+**3. Confirm the booking**
+
+Replace `1` in the URL with the `id` of the booking returned in step 2. The request has no body.
+
+Postman: `POST http://localhost:8082/api/bookings/1/confirm`
+
+curl:
+
+```bash
+curl -X POST http://localhost:8082/api/bookings/1/confirm
+```
+
+#### Stopping
+
+- `docker compose down` stops and removes the containers. The data is kept.
+- `docker compose down -v` stops and removes the containers. **The data is DELETED.**
+
+#### Running the services without Docker (development)
+
+- Start only the database:
+
+```bash
+docker compose up -d postgres
+```
+
+- Set `POSTGRES_USER` and `POSTGRES_PASSWORD` to the same values that Postgres uses:
+    - Windows (PowerShell): `$env:POSTGRES_USER="..."; $env:POSTGRES_PASSWORD="..."`
+    - Linux/Mac: `export POSTGRES_USER=...` and `export POSTGRES_PASSWORD=...` (one per line)
+- When you run the services from the IDE, set the same variables in the Run Configuration.
+- `application.yml` points to `localhost`. When the services run in Docker, this value is overridden by the
+  `SPRING_DATASOURCE_URL` variable set for each service in `docker-compose.yaml`.
+
+#### Troubleshooting
+
+- Port 5432 is already in use: another Postgres is probably running on your computer.
+- `init.sql` runs only on an empty volume. If `booking_db` or `resource_db` is missing, run `docker compose down -v`
+  and start again (this deletes the data).
+- After changing `docker-compose.yaml`, use `docker compose up -d` (a plain `restart` does not apply the changes).
 
 ## Services
 
@@ -108,30 +240,34 @@ Create a new resource.
 curl -X POST http://localhost:8081/api/resources \
   -H "Content-Type: application/json" \
   -d '{
-    "name": "Tennis court 1",
-    "type": "TENNIS_COURT",
-    "hourlyPrice": 100,
-    "openTime":"11:00",
-    "closeTime":"15:00"
-    "timezone":"Europe/Warsaw"
-  }'
+    "name": "Conference Room",
+    "type": "MEETING_ROOM",
+    "hourlyPrice": 100.0,
+    "openTime": "10:00",
+    "closeTime": "15:00",
+    "timezone": "UTC"
+}'
+```
+
+```bash
+curl -X POST http://localhost:8081/api/resources -H "Content-Type: application/json" --data @docs/requests/create-resource.json
 ```
 
 ##### Example Response
 
 ```http
-Location: http://localhost:8081/api/resources/62
+Location: http://localhost:8081/api/resources/1
 ```
 
 ```json
 {
-  "id": 62,
-  "name": "Tennis Court 1",
-  "type": "TENNIS_COURT",
-  "hourlyPrice": 100,
-  "openTime": "11:00:00",
+  "id": 1,
+  "name": "Conference Room",
+  "type": "MEETING_ROOM",
+  "hourlyPrice": 100.0,
+  "openTime": "10:00:00",
   "closeTime": "15:00:00",
-  "timezone": "Europe/Warsaw"
+  "timezone": "UTC"
 }
 ```
 
@@ -149,7 +285,7 @@ Location: http://localhost:8081/api/resources/62
   "status": 400,
   "title": "Bad Request"
 }
-````
+```
 
 ```json
 {
@@ -170,19 +306,20 @@ Get resource
 ##### Example Request
 
 ```bash
-curl -X GET http://localhost:8081/api/resources/62
+curl -X GET http://localhost:8081/api/resources/1
 ```
 
 ##### Example Response
 
 ```json
 {
-  "id": 62,
-  "name": "Tennis Court 1",
-  "type": "TENNIS_COURT",
-  "hourlyPrice": 100,
-  "openTime": "11:00:00",
-  "closeTime": "15:00:00"
+  "id": 4,
+  "name": "Conference Room",
+  "type": "MEETING_ROOM",
+  "hourlyPrice": 100.00,
+  "openTime": "10:00:00",
+  "closeTime": "15:00:00",
+  "timezone": "UTC"
 }
 ```
 
@@ -199,38 +336,45 @@ Update an existing resource.
 
 ##### Request Body
 
-| Parameter   | Type      | Required | Description                                            |
-|-------------|-----------|----------|--------------------------------------------------------|
-| name        | string    | Yes      | Full display name                                      |
-| type        | enum      | Yes      | `TENNIS_COURT`, `MEETING_ROOM`, `DESK`, `FITNESS_ROOM` |
-| hourlyPrice | Decimal   | Yes      | Price for one hour                                     |
-| openTime    | LocalTime | Yes      | Opening time for resource                              |
-| closeTime   | LocalTime | Yes      | Closing time for resource                              |
+| Parameter   | Type      | Required | Description                                                            |
+|-------------|-----------|----------|------------------------------------------------------------------------|
+| name        | string    | Yes      | Full display name                                                      |
+| type        | enum      | Yes      | `TENNIS_COURT`, `MEETING_ROOM`, `DESK`, `FITNESS_ROOM`                 |
+| hourlyPrice | Decimal   | Yes      | Price for one hour                                                     |
+| openTime    | LocalTime | Yes      | Opening time for resource                                              |
+| closeTime   | LocalTime | Yes      | Closing time for resource                                              |
+| timezone    | string    | Yes      | Timezone for resource, timezone name must be valid without time +01:00 |
 
 ##### Example Request
 
 ```bash
-curl -X PUT http://localhost:8081/api/resources/62 \
+curl -X PUT http://localhost:8081/api/resources/1 \
   -H "Content-Type: application/json" \
   -d '{
-    "name": "Tennis court 1",
-    "type": "TENNIS_COURT",
-    "hourlyPrice": 100,
-    "openTime":"11:00",
-    "closeTime":"15:00"
-  }'
+    "name": "Conference Room Updated",
+    "type": "MEETING_ROOM",
+    "hourlyPrice": 120.0,
+    "openTime": "11:00",
+    "closeTime": "16:00",
+    "timezone": "UTC"
+}'
+```
+
+```bash
+curl -X PUT http://localhost:8081/api/resources/1 -H "Content-Type: application/json" --data @docs/requests/update-resource.json
 ```
 
 ##### Example Response
 
 ```json
 {
-  "id": 62,
-  "name": "Tennis Court 1",
-  "type": "TENNIS_COURT",
-  "hourlyPrice": 100,
+  "id": 1,
+  "name": "Conference Room Updated",
+  "type": "MEETING_ROOM",
+  "hourlyPrice": 120.0,
   "openTime": "11:00:00",
-  "closeTime": "15:00:00"
+  "closeTime": "16:00:00",
+  "timezone": "UTC"
 }
 ```
 
@@ -249,7 +393,7 @@ Soft delete of existing resource
 ##### Example Request
 
 ```bash
-curl -X DELETE http://localhost:8081/api/resources/62
+curl -X DELETE http://localhost:8081/api/resources/1
 ```
 
 ##### Status Codes
@@ -278,27 +422,32 @@ Create a new booking.
 curl -X POST http://localhost:8082/api/bookings \
   -H "Content-Type: application/json" \
   -d '{
-    "userId":"John",
-    "resourceId":12,
-    "startTime":"2030-01-01T11:00:00Z",
-    "endTime":"2030-01-01T12:00:00Z"
+    "userId": "John",
+    "resourceId": 1,
+    "startTime": "2029-01-01T11:00:00Z",
+    "endTime": "2029-01-01T12:00:00Z"
 }'
+```
+
+```bash
+curl -X POST http://localhost:8082/api/bookings -H "Content-Type: application/json" --data @docs/requests/create-booking.json
 ```
 
 ##### Example Response
 
 ```http
-Location: 	http://localhost:8082/api/bookings/12
+Location: 	http://localhost:8082/api/bookings/1
 ```
 
 ```json
 {
-  "id": 12,
-  "resourceId": 12,
-  "userId": "John",
-  "startTime": "2030-01-01T11:00:00Z",
-  "endTime": "2030-01-01T12:00:00Z",
-  "status": "PENDING"
+  "id": 1,
+  "name": "Conference Room Updated",
+  "type": "MEETING_ROOM",
+  "hourlyPrice": 120.00,
+  "openTime": "11:00:00",
+  "closeTime": "16:00:00",
+  "timezone": "UTC"
 }
 ```
 
@@ -319,7 +468,7 @@ Location: 	http://localhost:8082/api/bookings/12
   "status": 409,
   "title": "Conflict"
 }
-````
+```
 
 ```json
 {
@@ -350,7 +499,7 @@ The row is not deleted: its status changes to CANCELLED and the time slot become
 ##### Example Request
 
 ```bash
-curl -X DELETE http://localhost:8082/api/bookings/62
+curl -X DELETE http://localhost:8082/api/bookings/1
 ```
 
 ##### Status Codes
@@ -369,19 +518,18 @@ POST is used because this is a named action with its own business rule, not a ge
 ##### Example Request
 
 ```bash
-curl -X POST http://localhost:8082/api/bookings/26/confirm
+curl -X POST http://localhost:8082/api/bookings/1/confirm
 ```
 
 ##### Example Response
 
 ```json
-
 {
-  "id": 26,
+  "id": 1,
   "resourceId": 1,
   "userId": "John",
-  "startTime": "2030-01-01T11:00:00Z",
-  "endTime": "2030-01-01T12:00:00Z",
+  "startTime": "2029-01-01T11:00:00Z",
+  "endTime": "2029-01-01T12:01:00Z",
   "status": "CONFIRMED"
 }
 ```
@@ -395,7 +543,6 @@ curl -X POST http://localhost:8082/api/bookings/26/confirm
 | 409    | Booking is not Pending status |
 
 ```json
-
 {
   "detail": "Booking cannot be confirmed in status: CONFIRMED",
   "instance": "/api/bookings/27/confirm",
