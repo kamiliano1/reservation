@@ -29,7 +29,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Import(TestcontainersConfiguration.class)
 public class BookingExpirationServiceTest {
 
-
     @Autowired
     BookingExpirationService service;
 
@@ -37,16 +36,11 @@ public class BookingExpirationServiceTest {
     BookingRepository repository;
 
     @Autowired
-    BookingProperties properties;
-
-    @Autowired
     BookingService bookingService;
 
-    private Instant timeAfterTtl() {
-        return Instant.now()
-                .plus(properties.pendingTtl())
-                .plus(1, ChronoUnit.MINUTES);
-    }
+    @Autowired
+    Helper helper;
+
 
     private Instant timeNow() {
         return Instant.now();
@@ -55,17 +49,6 @@ public class BookingExpirationServiceTest {
     @BeforeEach
     void cleanDatabase() {
         repository.deleteAll();
-    }
-
-    private Booking booking(Long resourceId, BookingStatus status) {
-        Booking booking = new Booking();
-        booking.setResourceId(resourceId);
-        booking.setUserId("New User");
-        Instant time = Instant.parse("2027-01-15T00:00:00Z");
-        booking.setStartTime(time.plus(10, ChronoUnit.HOURS));
-        booking.setEndTime(time.plus(11, ChronoUnit.HOURS));
-        booking.setStatus(status);
-        return booking;
     }
 
     private Booking bookingPending() {
@@ -83,7 +66,7 @@ public class BookingExpirationServiceTest {
     void expiresPendingBookingsOlderThanTtl() {
         // given + when
         Booking saved = repository.saveAndFlush(bookingPending());
-        int expired = service.expirePendingBookings(timeAfterTtl());
+        int expired = service.expirePendingBookings(helper.timeAfterTtl());
         Booking updated = repository.findById(saved.getId()).orElseThrow();
         // then
         assertThat(expired).isEqualTo(1);
@@ -107,9 +90,9 @@ public class BookingExpirationServiceTest {
     @EnumSource(value = BookingStatus.class, names = "PENDING", mode = EnumSource.Mode.EXCLUDE)
     void ignoresConfirmedAndCancelledBookings(BookingStatus status) {
         // given
-        Booking saved = repository.saveAndFlush(booking(11L, status));
+        Booking saved = repository.saveAndFlush(helper.booking(11L, status));
         // when
-        int expired = service.expirePendingBookings(timeAfterTtl());
+        int expired = service.expirePendingBookings(helper.timeAfterTtl());
         // then
         assertThat(expired).isEqualTo(0);
         assertThat(saved.getStatus()).isEqualTo(status);
@@ -121,9 +104,9 @@ public class BookingExpirationServiceTest {
         Booking savedFirst = repository.saveAndFlush(bookingPending());
         Instant cut = Instant.now();
         Thread.sleep(50);
-        Booking savedSecond = repository.saveAndFlush(booking(12L, BookingStatus.PENDING));
-        Booking savedThird = repository.saveAndFlush(booking(13L, BookingStatus.PENDING));
-        int expired = service.expirePendingBookings(cut.plus(properties.pendingTtl()));
+        Booking savedSecond = repository.saveAndFlush(helper.booking(12L, BookingStatus.PENDING));
+        Booking savedThird = repository.saveAndFlush(helper.booking(13L, BookingStatus.PENDING));
+        int expired = service.expirePendingBookings(cut.plus(helper.pendingTtl()));
         // then
         Booking first = repository.findById(savedFirst.getId()).orElseThrow();
         Booking second = repository.findById(savedSecond.getId()).orElseThrow();
@@ -139,7 +122,7 @@ public class BookingExpirationServiceTest {
     void allowsBookingSameSlotAfterExpiration() {
         // given
         repository.saveAndFlush(bookingPending());
-        service.expirePendingBookings(timeAfterTtl());
+        service.expirePendingBookings(helper.timeAfterTtl());
         // when
         repository.saveAndFlush(bookingPending());
         // then
@@ -152,7 +135,7 @@ public class BookingExpirationServiceTest {
     void throwWhenConfirmExpiredBooking() {
         // given
         Booking saved = repository.saveAndFlush(bookingPending());
-        service.expirePendingBookings(timeAfterTtl());
+        service.expirePendingBookings(helper.timeAfterTtl());
         // when + then
         assertThatThrownBy(() -> bookingService.confirm(saved.getId()))
                 .isInstanceOf(BookingNotConfirmableException.class)
