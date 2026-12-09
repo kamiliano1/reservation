@@ -7,6 +7,7 @@ import com.reservation.booking.repository.BookingRepository;
 import com.reservation.booking.service.BookingExpirationService;
 import com.reservation.booking.service.BookingService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -99,4 +100,46 @@ public class BookingOptimisticLockingTest {
 
     }
 
+    @Test
+    void onlyOneOfConcurrentConfirmsSucceeds() throws ExecutionException, InterruptedException, TimeoutException {
+        // given
+        Booking saved = repository.saveAndFlush(helper.booking(1L, BookingStatus.PENDING));
+        Long id = saved.getId();
+        int threads = 20;
+        List<Future<String>> futures = new ArrayList<>();
+
+
+        // when
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
+            for (int i = 0; i < threads; i++) {
+                futures.add(pool.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    try {
+                        bookingService.confirm(id);
+                        return "OK";
+                    } catch (Exception ex) {
+                        return ex.getClass().getSimpleName();
+                    }
+                }));
+            }
+            ready.await();
+            start.countDown();
+
+        }
+        // then
+        List<String> results = new ArrayList<>();
+        for (Future<String> future : futures) {
+            results.add(future.get(10, TimeUnit.SECONDS));
+        }
+        assertThat(results).filteredOn(s -> s.equals("OK")).hasSize(1);
+        Booking confirmed = repository.findById(id).orElseThrow();
+        assertThat(results).filteredOn(s -> !s.equals("OK"))
+                .allMatch(s -> s.equals("BookingNotConfirmableException") || s.equals("ObjectOptimisticLockingFailureException"));
+        assertThat(confirmed.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(confirmed.getVersion()).isEqualTo(1);
+
+    }
 }
