@@ -10,7 +10,9 @@ import com.reservation.booking.exception.*;
 import com.reservation.booking.repository.BookingRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import java.time.*;
@@ -19,6 +21,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class BookingService {
 
     private final BookingRepository repository;
@@ -69,6 +72,9 @@ public class BookingService {
                 throw new BookingConflictException();
             }
             throw ex;
+        } catch (PessimisticLockingFailureException ex) {
+            log.warn("Concurrency creating, try again {}", ex.getMessage());
+            throw new BookingConflictException();
         }
     }
 

@@ -3,10 +3,8 @@ package com.reservation.booking;
 import com.reservation.booking.clients.ResourceLookup;
 import com.reservation.booking.dto.BookingRequest;
 import com.reservation.booking.dto.BookingResponse;
-import com.reservation.booking.dto.ResourceDto;
 import com.reservation.booking.entity.Booking;
 import com.reservation.booking.entity.BookingStatus;
-import com.reservation.booking.entity.ResourceType;
 import com.reservation.booking.exception.*;
 import com.reservation.booking.repository.BookingRepository;
 import com.reservation.booking.service.BookingService;
@@ -20,9 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
@@ -45,6 +41,9 @@ public class BookingServiceTest {
     @Autowired
     BookingService service;
 
+    @Autowired
+    Helper helper;
+
     @MockitoBean
     ResourceLookup resourceLookup;
 
@@ -61,32 +60,14 @@ public class BookingServiceTest {
     void setUp() {
         when(resourceLookup
                 .getResource(11L))
-                .thenReturn(resource(11L, 8, 20));
+                .thenReturn(helper.resource(11L, 8, 20));
         when(resourceLookup
                 .getResource(12L))
-                .thenReturn(resource(12L, 8, 20));
+                .thenReturn(helper.resource(12L, 8, 20));
         when(resourceLookup
                 .getResource(70L))
-                .thenReturn(resource());
+                .thenReturn(helper.resource());
 
-    }
-
-    private ResourceDto resource(Long id, int open, int close) {
-        return new ResourceDto(id, "TennisCourt 1st",
-                ResourceType.TENNIS_COURT,
-                new BigDecimal("100.00"),
-                LocalTime.of(open, 0),
-                LocalTime.of(close, 0),
-                "UTC");
-    }
-
-    private ResourceDto resource() {
-        return new ResourceDto(70L, "TennisCourt 1st",
-                ResourceType.TENNIS_COURT,
-                new BigDecimal("100.00"),
-                LocalTime.of(8, 0),
-                LocalTime.of(20, 0),
-                "Europe/Warsaw");
     }
 
     private BookingRequest booking(Long resourceId, long fromHour, long toHour) {
@@ -393,7 +374,7 @@ public class BookingServiceTest {
         // given + when + then
         assertThatThrownBy(() -> service.create(bookingOn(day, from, to)))
                 .isInstanceOf(BookingOutsideOpeningHoursException.class)
-                .hasMessageContaining(resource().timezone());
+                .hasMessageContaining(helper.resource().timezone());
         assertThat(repository.findAll()).isEmpty();
     }
 
@@ -422,7 +403,7 @@ public class BookingServiceTest {
     void sameBookingTimeInSummer() {
         assertThatThrownBy(() -> service.create(bookingOn("2027-07-15T00:00:00Z", 18, 19)))
                 .isInstanceOf(BookingOutsideOpeningHoursException.class)
-                .hasMessageContaining(resource().timezone());
+                .hasMessageContaining(helper.resource().timezone());
         assertThat(repository.findAll()).isEmpty();
     }
 }
