@@ -1,13 +1,17 @@
 package com.reservation.booking;
 
 import com.reservation.booking.config.BookingProperties;
+import com.reservation.booking.dto.ResourceDto;
 import com.reservation.booking.entity.Booking;
 import com.reservation.booking.entity.BookingStatus;
+import com.reservation.booking.entity.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 
 @Component
@@ -37,4 +41,22 @@ public class Helper {
         return properties.pendingTtl();
     }
 
+
+    public ResourceDto resource() {
+        return new ResourceDto(70L, "TennisCourt 1st",
+                ResourceType.TENNIS_COURT,
+                new BigDecimal("100.00"),
+                LocalTime.of(8, 0),
+                LocalTime.of(20, 0),
+                "Europe/Warsaw");
+    }
+
+    public ResourceDto resource(Long id, int open, int close) {
+        return new ResourceDto(id, "TennisCourt 1st",
+                ResourceType.TENNIS_COURT,
+                new BigDecimal("100.00"),
+                LocalTime.of(open, 0),
+                LocalTime.of(close, 0),
+                "UTC");
+    }
 }

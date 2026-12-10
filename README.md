@@ -46,6 +46,9 @@ are no foreign keys between them.
     - Booking must end before 24:00 the same day
     - After TTL 15 minutes Pending booking is switching to EXPIRED and reservation is again available
     - Default values: `booking.pending-ttl: 15m`, `booking.expiration-interval: 60s`
+    - When booking the same date multiple times, a delay may occur due to a detected deadlock
+      `concurrencyBookingSameTerm` with `@RepeatedTest(10)`
+    - `Resource` has no restrictions, so two concurrent `PUT` calls may overwrite each other
 
 ## Getting started
 
@@ -577,11 +580,17 @@ curl -X POST http://localhost:8082/api/bookings/1/confirm
 - **`spring.jpa.hibernate.ddl-auto=validate`.** At every startup Hibernate checks that table and column names and types
   match the entities. If they do not, the application does not start, so the problem is visible immediately and not
   later, when data is being saved. Hibernate only validates the schema, while Flyway changes it through migrations.
+  -**Optimistic lock** using `@Version`. This is a pessimistic lock because it occurs rarely, and rows are not locked.
+  `@Version` protects existing reservations and prevents new ones, returning a `409` error to the
+  user.
+  -**Batch closing**. This involves manually incrementing the version `b.version = b.version + 1`, which causes batch
+  queries to bypass Hibernate.
 
 ## Tests
 
-To run the tests, execute `mvn test` in the `resource-service` directory. Docker must be running, because Testcontainers
-starts a PostgreSQL container for the tests. No environment variables or `.env` file are needed to run the tests
+To run the tests, execute `mvn test` in the `resource-service` directory. To start booking test run `mvn test` in the
+`booking-service` Docker must be running, because Testcontainers starts a PostgreSQL container for the tests. No
+environment variables or `.env` file are needed to run the tests
 
 Test groups:
 
@@ -591,3 +600,16 @@ Test groups:
 - **Update:** the data of an existing resource is updated, and updating a missing or deleted resource returns an error.
 - **Database constraints:** saving invalid data directly through the repository (bypassing the service) is rejected by
   the database.
+- **Timezone validation:** validate timezone for given resource
+
+Test groups in `booking-service`:
+
+- **Create:** a booking is created.
+- **Time validation:** Check for time compatibility based on the assigned resource and whether the reservation falls
+  within a single day.
+- **Status validation:** Check if booking status is correct for further booking.
+- **Timezone validation:** Check whether the booking date, including the time zone, is included in the resource opening
+  hours.
+- **Booking expiration:** Check if booking with status `PENDING` expired after `TTL`, 15 minutes.
+- **Concurrent case:** Check if only 1 booking is confirmed with 20 threads. Delay might occur with booking the same
+  request `concurrencyBookingSameTerm` with `RepeatTest()` more than 1
