@@ -2,9 +2,13 @@ package com.reservation.booking.controller;
 
 import com.reservation.booking.dto.BookingRequest;
 import com.reservation.booking.dto.BookingResponse;
+import com.reservation.booking.entity.BookingStatus;
 import com.reservation.booking.service.BookingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -17,12 +21,20 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BookingController {
     private final BookingService bookingService;
-
-    @GetMapping
-    public List<BookingResponse> list() {
-        return bookingService.findAll();
+    
+    @GetMapping("/{id}")
+    public BookingResponse get(@PathVariable Long id) {
+        return bookingService.findById(id);
     }
 
+    @GetMapping
+    public Page<BookingResponse> list(@RequestParam(required = false) String userId,
+                                      @RequestParam(required = false) Long resourceId,
+                                      @RequestParam(required = false) BookingStatus status,
+                                      @PageableDefault(size = 20, sort = "startTime") Pageable pageable) {
+        return bookingService.search(userId, resourceId, status, pageable);
+
+    }
 
     @PostMapping
     public ResponseEntity<BookingResponse> create(@Valid @RequestBody BookingRequest request) {

@@ -8,16 +8,20 @@ import com.reservation.booking.entity.Booking;
 import com.reservation.booking.entity.BookingStatus;
 import com.reservation.booking.exception.*;
 import com.reservation.booking.repository.BookingRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.*;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
+
+import static com.reservation.booking.specifications.BookingSpecifications.*;
 
 @Service
 @RequiredArgsConstructor
@@ -78,6 +82,13 @@ public class BookingService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public BookingResponse findById(Long id) {
+        Booking booking = repository.findById(id)
+                .orElseThrow(() -> new BookingNotFoundException(id));
+        return BookingResponse.from(booking);
+    }
+
     @Transactional
     public void cancel(Long id) {
         Booking booking = repository.findById(id)
@@ -106,5 +117,14 @@ public class BookingService {
                 .stream()
                 .map(BookingResponse::from)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<BookingResponse> search(String userId,
+                                        Long resourceId,
+                                        BookingStatus status,
+                                        Pageable pageable) {
+        Specification<Booking> spec = Specification.allOf(hasUserId(userId), hasResourceId(resourceId), hasStatus(status));
+        return repository.findAll(spec, pageable).map(BookingResponse::from);
     }
 }
