@@ -119,7 +119,7 @@ public class BookingServiceTest {
     }
 
     @Test
-    void throwsWhenOneInsideAnother() {
+    void throwWhenOneInsideAnother() {
         // given
         service.create(booking(11L, 10, 14));
         // when + then
@@ -405,5 +405,52 @@ public class BookingServiceTest {
                 .isInstanceOf(BookingOutsideOpeningHoursException.class)
                 .hasMessageContaining(helper.resource().timezone());
         assertThat(repository.findAll()).isEmpty();
+    }
+
+    @Test
+    void returnsBookingById() {
+        // given
+        BookingRequest request = booking(11L, 10, 12);
+        BookingResponse created = service.create(request);
+        // when
+        BookingResponse loaded = service.findById(created.id());
+        // then
+        assertThat(loaded).isEqualTo(created);
+
+    }
+
+    @Test
+    void throwWhenBookingDoesNotExist() {
+        // given + when + then
+        Long id = Long.MAX_VALUE;
+        assertThatThrownBy(() -> service.findById(id))
+                .isInstanceOf(BookingNotFoundException.class)
+                .hasMessageContaining(id.toString());
+    }
+
+    @Test
+    void returnsCancelledBooking() {
+        // given
+        BookingRequest request = booking(11L, 10, 12);
+        BookingResponse created = service.create(request);
+        Long id = created.id();
+        // when
+        service.cancel(id);
+        BookingResponse cancelled = service.findById(id);
+        // then
+        assertThat(cancelled.status()).isEqualTo(BookingStatus.CANCELLED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = BookingStatus.class)
+    void returnsBookingInAnyStatus(BookingStatus status) {
+        // given
+        Booking request = helper.booking(11L, status);
+        Booking saved = repository.save(request);
+        // when
+        Long id = saved.getId();
+        BookingResponse response = service.findById(id);
+        // then
+        assertThat(response.status()).isEqualTo(status);
     }
 }
