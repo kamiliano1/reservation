@@ -7,9 +7,12 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -68,6 +71,29 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ProblemDetail handleOptimisticLocking(OptimisticLockingFailureException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "The booking was modified by another request. Please try again.");
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ProblemDetail handleWrongArgument(MethodArgumentTypeMismatchException ex) {
+        Class<?> type = ex.getRequiredType();
+        String expected;
+        String message = "Provided wrong value " + "'" + ex.getValue() + "' for field: '" + ex.getName() + "'. ";
+        if (type == null) {
+            return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message);
+        }
+        if (type.isEnum()) {
+            expected = "Allowed values: "
+                    + Arrays.stream(type.getEnumConstants()).map(Object::toString).collect(Collectors.joining(", ")) + ".";
+        } else {
+            expected = "Expected type: '" + type.getSimpleName() + "'.";
+        }
+        message += expected;
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message);
+    }
+
+    @ExceptionHandler(InvalidSortException.class)
+    ProblemDetail handleInvalidSort(InvalidSortException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

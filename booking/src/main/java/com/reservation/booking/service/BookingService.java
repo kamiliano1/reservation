@@ -14,6 +14,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,10 +31,19 @@ public class BookingService {
 
     private final BookingRepository repository;
     private final ResourceLookup resourceLookup;
+    private static final List<String> ALLOWED_SORT_FIELDS = List.of("startTime", "endTime", "status", "id");
 
     private void validateTime(BookingRequest request) {
         if (!request.startTime().isBefore(request.endTime())) {
             throw new IllegalArgumentException("Start time must be before end time");
+        }
+    }
+
+    private void validateSort(Pageable pageable) {
+        for (Sort.Order order : pageable.getSort()) {
+            if (!ALLOWED_SORT_FIELDS.contains(order.getProperty())) {
+                throw new InvalidSortException(ALLOWED_SORT_FIELDS, order.getProperty());
+            }
         }
     }
 
@@ -124,6 +134,7 @@ public class BookingService {
                                         Long resourceId,
                                         BookingStatus status,
                                         Pageable pageable) {
+        validateSort(pageable);
         Specification<Booking> spec = Specification.allOf(hasUserId(userId), hasResourceId(resourceId), hasStatus(status));
         return repository.findAll(spec, pageable).map(BookingResponse::from);
     }
