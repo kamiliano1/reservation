@@ -49,6 +49,7 @@ are no foreign keys between them.
     - When booking the same date multiple times, a delay may occur due to a detected deadlock
       `concurrencyBookingSameTerm` with `@RepeatedTest(10)`
     - `Resource` has no restrictions, so two concurrent `PUT` calls may overwrite each other
+    - Everyone can see other bookings, no authorization required
 
 ## Getting started
 
@@ -187,7 +188,8 @@ docker compose up -d postgres
 
 ## API
 
-Base URL: http://localhost:8081
+Resource URL: http://localhost:8081
+Booking URL: http://localhost:8082
 
 ### Endpoints
 
@@ -494,6 +496,80 @@ Location: 	http://localhost:8082/api/bookings/1
 }
 ```
 
+#### GET /api/bookings
+
+Search for existing reservations based on the specified parameters. If no parameters are provided, all reservations are
+displayed.
+Reservations are displayed in `content`. Invalid values specified for `page` and `size` are automatically corrected to
+their default values without displaying a message.
+
+| Parameters | Meaning                                                                                                        |
+|------------|----------------------------------------------------------------------------------------------------------------|
+| status     | Allowed values: `PENDING`, `CONFIRMED`, `CANCELLED`, `EXPIRED`                                                 |
+| resourceId | ResourceId                                                                                                     |
+| userId     | userId                                                                                                         |
+| page       | active page, `0` is default                                                                                    |
+| size       | size of current response, `20` is default                                                                      |
+| sort       | Response can be sorted `id`, `startTime`, `endTime`, `status`. Default sorting is by `startTime` and next `id` |
+
+##### Example Request
+
+```bash
+curl -X GET http://localhost:8082/api/bookings
+```
+
+```bash
+curl -X GET -G http://localhost:8082/api/bookings -d userId=John -d resourceId=1 -d status=CONFIRMED -d page=0 -d size=2 -d sort=id
+```
+
+##### Example Response
+
+```json
+{
+  "content": [
+    {
+      "id": 1,
+      "resourceId": 1,
+      "userId": "John",
+      "startTime": "2029-01-01T11:00:00Z",
+      "endTime": "2029-01-01T12:00:00Z",
+      "status": "CONFIRMED"
+    }
+  ],
+  "page": {
+    "size": 20,
+    "number": 0,
+    "totalElements": 1,
+    "totalPages": 1
+  }
+}
+```
+
+##### Status Codes
+
+| Status | Meaning                                                      |
+|--------|--------------------------------------------------------------|
+| 200    | Request successful                                           |
+| 400    | Provided wrong value for field. Check detail for information |
+
+```json
+{
+  "detail": "Provided wrong value 'APPROVED' for field: 'status'. Allowed values: PENDING, CONFIRMED, CANCELLED, EXPIRED.",
+  "instance": "/api/bookings",
+  "status": 400,
+  "title": "Bad Request"
+}
+```
+
+```json
+{
+  "detail": "Provided wrong 'sort' field: 'bookingName'. Allowed sort fields: startTime, endTime, status, id.",
+  "instance": "/api/bookings",
+  "status": 400,
+  "title": "Bad Request"
+}
+```
+
 #### DELETE /api/bookings/{id}
 
 Cancels a booking.
@@ -613,3 +689,4 @@ Test groups in `booking-service`:
 - **Booking expiration:** Check if booking with status `PENDING` expired after `TTL`, 15 minutes.
 - **Concurrent case:** Check if only 1 booking is confirmed with 20 threads. Delay might occur with booking the same
   request `concurrencyBookingSameTerm` with `RepeatTest()` more than 1
+- **Booking search:** Check booking search with given parameters and validate pagination.
