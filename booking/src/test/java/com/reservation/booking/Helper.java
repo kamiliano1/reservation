@@ -31,6 +31,17 @@ public class Helper {
         return booking;
     }
 
+    public Booking booking(String userId, Long resourceId, BookingStatus status) {
+        Booking booking = new Booking();
+        booking.setResourceId(resourceId);
+        booking.setUserId(userId);
+        Instant time = Instant.parse("2027-01-15T00:00:00Z");
+        booking.setStartTime(time.plus(10, ChronoUnit.HOURS));
+        booking.setEndTime(time.plus(11, ChronoUnit.HOURS));
+        booking.setStatus(status);
+        return booking;
+    }
+
     public Instant timeAfterTtl() {
         return Instant.now()
                 .plus(properties.pendingTtl())

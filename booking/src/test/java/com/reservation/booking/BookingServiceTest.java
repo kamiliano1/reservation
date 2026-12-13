@@ -38,6 +38,7 @@ public class BookingServiceTest {
 
     @Autowired
     BookingRepository repository;
+
     @Autowired
     BookingService service;
 
