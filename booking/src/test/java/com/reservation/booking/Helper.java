@@ -24,9 +24,20 @@ public class Helper {
         Booking booking = new Booking();
         booking.setResourceId(resourceId);
         booking.setUserId("New User");
-        Instant time = Instant.parse("2027-01-15T00:00:00Z");
+        Instant time = Instant.parse("2029-01-01T00:00:00Z");
         booking.setStartTime(time.plus(10, ChronoUnit.HOURS));
         booking.setEndTime(time.plus(11, ChronoUnit.HOURS));
+        booking.setStatus(status);
+        return booking;
+    }
+
+    public Booking booking(Long resourceId, long startTime, long endTime, BookingStatus status) {
+        Booking booking = new Booking();
+        booking.setResourceId(resourceId);
+        booking.setUserId("New User");
+        Instant time = Instant.parse("2029-01-01T00:00:00Z");
+        booking.setStartTime(time.plus(startTime, ChronoUnit.HOURS));
+        booking.setEndTime(time.plus(endTime, ChronoUnit.HOURS));
         booking.setStatus(status);
         return booking;
     }
@@ -35,7 +46,7 @@ public class Helper {
         Booking booking = new Booking();
         booking.setResourceId(resourceId);
         booking.setUserId(userId);
-        Instant time = Instant.parse("2027-01-15T00:00:00Z");
+        Instant time = Instant.parse("2029-01-01T00:00:00Z");
         booking.setStartTime(time.plus(10, ChronoUnit.HOURS));
         booking.setEndTime(time.plus(11, ChronoUnit.HOURS));
         booking.setStatus(status);
