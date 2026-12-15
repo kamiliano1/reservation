@@ -4,13 +4,17 @@ import com.reservation.booking.clients.ResourceLookup;
 import com.reservation.booking.dto.BookingResponse;
 import com.reservation.booking.entity.Booking;
 import com.reservation.booking.entity.BookingStatus;
+import com.reservation.booking.exception.ResourceNotFoundException;
 import com.reservation.booking.exception.ResourceServiceUnavailableException;
 import com.reservation.booking.repository.BookingRepository;
+import com.reservation.booking.service.BookingService;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,6 +28,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -45,7 +51,6 @@ public class HttpTest {
     @Autowired
     Helper helper;
 
-
     @Autowired
     ObjectMapper objectMapper;
 
@@ -56,40 +61,50 @@ public class HttpTest {
     ResourceLookup resourceLookup;
 
     @BeforeEach
-    void cleanDatabase() {
+    void setUp() {
         repository.deleteAll();
         when(resourceLookup.getResource(6L))
                 .thenReturn(helper.resource(6L, 8, 13));
-        when(resourceLookup.getResource(1000L))
-                .thenThrow(new ResourceServiceUnavailableException(new RuntimeException("connection refused"), "Resource service is currently unavailable"));
-
-
     }
 
-    @Test
-    void returnForValidBooking() {
-        // given
-        String requestBody = """
-                {
-                    "userId":"John",
-                    "resourceId":6,
-                    "startTime":"2029-01-01T11:00:00Z",
-                    "endTime":"2029-01-01T12:01:00Z"
-                }
-                """;
-        // when
-        MvcTestResult result = tester.post()
+    private MvcTestResult testResult(String requestBody) {
+        return tester.post()
                 .uri("/api/bookings")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(requestBody)
                 .exchange();
+    }
+
+    private MvcTestResult testDelete(Long id) {
+        return tester.delete()
+                .uri("/api/bookings/" + id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .exchange();
+    }
+
+    private String bodyWith(int resourceId, int startHour, int endHour) {
+        Instant date = Instant.parse("2029-01-01T00:00:00Z");
+        Map<String, Object> map = new HashMap<>();
+        map.put("userId", "John");
+        map.put("resourceId", resourceId);
+        map.put("startTime", date.plus(startHour, ChronoUnit.HOURS));
+        map.put("endTime", date.plus(endHour, ChronoUnit.HOURS));
+        return objectMapper.writeValueAsString(map);
+    }
+
+    //
+//  POST
+//
+    @Test
+    void returns201AndLocationForValidBooking() {
+        // given + when
+        MvcTestResult result = testResult(bodyWith(6, 11, 12));
         // then
         BookingResponse response = assertThat(result).bodyJson()
                 .convertTo(BookingResponse.class)
                 .actual();
-
-        Booking created = repository.findAll().getFirst();
         assertThat(result).hasStatus(HttpStatus.CREATED);
+        Booking created = repository.findAll().getFirst();
         assertThat(response.id()).isEqualTo(created.getId());
         assertThat(response.resourceId()).isEqualTo(created.getResourceId());
         assertThat(response.userId()).isEqualTo(created.getUserId());
@@ -102,22 +117,9 @@ public class HttpTest {
     }
 
     @Test
-    void returnForBookingOutsideReservationOpeningHour() {
-        // given
-        String requestBody = """
-                {
-                    "userId":"John",
-                    "resourceId":6,
-                    "startTime":"2029-01-01T11:00:00Z",
-                    "endTime":"2029-01-01T14:01:00Z"
-                }
-                """;
-        // when
-        MvcTestResult result = tester.post()
-                .uri("/api/bookings")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(requestBody)
-                .exchange();
+    void returns400WhenOutsideOpeningHours() {
+        // given + when
+        MvcTestResult result = testResult(bodyWith(6, 11, 14));
         // then
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(result).bodyJson().extractingPath("$.detail")
@@ -126,51 +128,42 @@ public class HttpTest {
     }
 
     @Test
-    void returnForUnavailableResourceService() {
-        // given
-        String requestBody = """
-                {
-                    "userId":"John",
-                    "resourceId":1000,
-                    "startTime":"2029-01-01T11:00:00Z",
-                    "endTime":"2029-01-01T14:01:00Z"
-                }
-                """;
-        // when
-        MvcTestResult result = tester.post()
-                .uri("/api/bookings")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(requestBody)
-                .exchange();
+    void returns503WhenResourceServiceIsDown() {
+        // given + when
+        when(resourceLookup.getResource(1000L))
+                .thenThrow(new ResourceServiceUnavailableException(new RuntimeException("connection refused"), "Resource service is currently unavailable"));
+        MvcTestResult result = testResult(bodyWith(1000, 11, 14));
         // then
         assertThat(result).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(result).bodyJson().extractingPath("$.detail")
-                .asString().contains("unavailable");
+                .asString().contains("Resource service is currently unavailable");
+        assertThat(result).bodyJson().extractingPath("$.title")
+                .asString().contains("Service Unavailable");
+        assertThat(result).bodyJson().extractingPath("$.detail")
+                .asString().doesNotContain("connection refused");
+        assertThat(repository.findAll()).isEmpty();
+    }
+
+
+    @Test
+    void returns404WhenResourceDoesNotExist() {
+        // given + when
+        Long id = 60L;
+        when(resourceLookup.getResource(id))
+                .thenThrow(new ResourceNotFoundException(id));
+        MvcTestResult result = testResult(bodyWith(id.intValue(), 11, 14));
+        // then
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(result).bodyJson().extractingPath("$.detail")
+                .asString().contains(id.toString());
         assertThat(repository.findAll()).isEmpty();
     }
 
     @Test
-    void returnForBookingTaken() {
-        // given
-        String requestBody = """
-                {
-                    "userId":"John",
-                    "resourceId":6,
-                    "startTime":"2029-01-01T11:00:00Z",
-                    "endTime":"2029-01-01T12:01:00Z"
-                }
-                """;
-        tester.post()
-                .uri("/api/bookings")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(requestBody)
-                .exchange();
-        // when
-        MvcTestResult result = tester.post()
-                .uri("/api/bookings")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(requestBody)
-                .exchange();
+    void returns409WhenTermIsTaken() {
+        // given + when
+        repository.save(helper.booking(6L, 9, 12, BookingStatus.PENDING));
+        MvcTestResult result = testResult(bodyWith(6, 11, 12));
         // then
         assertThat(result).hasStatus(HttpStatus.CONFLICT);
         assertThat(result).bodyJson().extractingPath("$.detail")
@@ -183,7 +176,9 @@ public class HttpTest {
                 Arguments.of("userId", null, "userId"),
                 Arguments.of("userId", "x".repeat(37), "userId"),
                 Arguments.of("resourceId", null, "resourceId"),
-                Arguments.of("startTime", "2020-01-01T10:00:00Z", "startTime")
+                Arguments.of("startTime", "2020-01-01T10:00:00Z", "startTime"),
+                Arguments.of("startTime", null, "startTime"),
+                Arguments.of("endTime", null, "endTime")
         );
     }
 
@@ -192,7 +187,7 @@ public class HttpTest {
         map.put("userId", "John");
         map.put("resourceId", 6);
         map.put("startTime", "2029-01-01T11:00:00Z");
-        map.put("endTime", "2029-01-01T12:01:00Z");
+        map.put("endTime", "2029-01-01T12:00:00Z");
         map.put(field, value);
         return objectMapper.writeValueAsString(map);
     }
@@ -201,11 +196,7 @@ public class HttpTest {
     @MethodSource("invalidFields")
     void returnsValidationErrorForInvalidField(String wrongField, Object value, String expectedField) {
         // given + when
-        MvcTestResult result = tester.post()
-                .uri("/api/bookings")
-                .content(body(wrongField, value))
-                .contentType(MediaType.APPLICATION_JSON)
-                .exchange();
+        MvcTestResult result = testResult(body(wrongField, value));
         // then
         assertThat(result)
                 .hasStatus(HttpStatus.BAD_REQUEST)
@@ -216,4 +207,65 @@ public class HttpTest {
 
     }
 
+    @ParameterizedTest(name = "wrongField={0}, value={1}, expectedDetail={2}")
+    @CsvSource(value = {
+            "startTime,  2029-01-01T14:00:00Z,  Start time must be before end time",
+            "endTime,    2029-01-02T12:00:00Z,  Booked reservation must start and end at the same day",
+    })
+    void returnsDetailsForInvalidField(String wrongField, Object value, String expectedDetail) {
+        // given + when
+        MvcTestResult result = testResult(body(wrongField, value));
+        // then
+        assertThat(result)
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .asString().contains(expectedDetail);
+    }
+
+    //
+//  DELETE
+//
+    @Test
+    void returns204ForBookingDelete() {
+        // given
+        Booking saved = repository.save(helper.booking(6L, 9, 12, BookingStatus.PENDING));
+        Long id = saved.getId();
+        // when
+        MvcTestResult result = testDelete(id);
+        // then
+        assertThat(result)
+                .hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(repository.findAll()).hasSize(1);
+        assertThat(repository.findById(id).orElseThrow()).extracting(Booking::getStatus).isEqualTo(BookingStatus.CANCELLED);
+    }
+
+    @Test
+    void returns404ForDeleteNotExistingBooking() {
+        // given + when
+        Long id = 99999999L;
+        MvcTestResult result = testDelete(id);
+        // then
+        assertThat(result)
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .asString().contains(id.toString());
+        assertThat(repository.findAll()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = BookingStatus.class, names = {"CANCELLED", "EXPIRED"})
+    void returns409ForDeleteBookingWithWrongStatus(BookingStatus status) {
+        // given + when
+        Booking saved = repository.save(helper.booking(6L, 9, 12, status));
+        MvcTestResult result = testDelete(saved.getId());
+        // then
+        assertThat(result)
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .asString().contains(status.toString());
+        assertThat(repository.findAll()).hasSize(1);
+    }
 }
