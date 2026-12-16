@@ -7,7 +7,6 @@ import com.reservation.booking.entity.BookingStatus;
 import com.reservation.booking.exception.ResourceNotFoundException;
 import com.reservation.booking.exception.ResourceServiceUnavailableException;
 import com.reservation.booking.repository.BookingRepository;
-import com.reservation.booking.service.BookingService;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,6 +59,8 @@ public class HttpTest {
     @MockitoBean
     ResourceLookup resourceLookup;
 
+    Long NOT_EXISTING_ID = 999999L;
+
     @BeforeEach
     void setUp() {
         repository.deleteAll();
@@ -82,6 +83,13 @@ public class HttpTest {
                 .exchange();
     }
 
+    private MvcTestResult testConfirm(Long id) {
+        return tester.post()
+                .uri("/api/bookings/" + id + "/confirm")
+                .contentType(MediaType.APPLICATION_JSON)
+                .exchange();
+    }
+
     private String bodyWith(int resourceId, int startHour, int endHour) {
         Instant date = Instant.parse("2029-01-01T00:00:00Z");
         Map<String, Object> map = new HashMap<>();
@@ -93,8 +101,8 @@ public class HttpTest {
     }
 
     //
-//  POST
-//
+    //  Create
+    //
     @Test
     void returns201AndLocationForValidBooking() {
         // given + when
@@ -224,33 +232,34 @@ public class HttpTest {
     }
 
     //
-//  DELETE
-//
-    @Test
-    void returns204ForBookingDelete() {
+    //  Delete
+    //
+    @ParameterizedTest
+    @EnumSource(value = BookingStatus.class, names = {"PENDING", "CONFIRMED"})
+    void returns204WhenBookingIsCancelled(BookingStatus status) {
         // given
-        Booking saved = repository.save(helper.booking(6L, 9, 12, BookingStatus.PENDING));
+        Booking saved = repository.save(helper.booking(6L, 9, 12, status));
         Long id = saved.getId();
         // when
         MvcTestResult result = testDelete(id);
         // then
-        assertThat(result)
-                .hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(result).hasStatus(HttpStatus.NO_CONTENT);
         assertThat(repository.findAll()).hasSize(1);
-        assertThat(repository.findById(id).orElseThrow()).extracting(Booking::getStatus).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(repository.findById(id).orElseThrow())
+                .extracting(Booking::getStatus)
+                .isEqualTo(BookingStatus.CANCELLED);
     }
 
     @Test
     void returns404ForDeleteNotExistingBooking() {
         // given + when
-        Long id = 99999999L;
-        MvcTestResult result = testDelete(id);
+        MvcTestResult result = testDelete(NOT_EXISTING_ID);
         // then
         assertThat(result)
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson()
                 .extractingPath("$.detail")
-                .asString().contains(id.toString());
+                .asString().contains(NOT_EXISTING_ID.toString());
         assertThat(repository.findAll()).isEmpty();
     }
 
@@ -267,5 +276,63 @@ public class HttpTest {
                 .extractingPath("$.detail")
                 .asString().contains(status.toString());
         assertThat(repository.findAll()).hasSize(1);
+        assertThat(repository.findById(saved.getId()).orElseThrow())
+                .extracting(Booking::getStatus)
+                .isEqualTo(status);
+    }
+    //
+    // Confirm
+    //
+
+    @Test
+    void returns200WhenBookingIsConfirmed() {
+        // given
+        Booking saved = repository.save(helper.booking(6L, 9, 12, BookingStatus.PENDING));
+        Long id = saved.getId();
+        // when
+        MvcTestResult result = testConfirm(id);
+        // then
+        assertThat(result).hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .extractingPath("$.status")
+                .asString()
+                .contains("CONFIRMED");
+
+
+        assertThat(repository.findAll()).hasSize(1);
+        assertThat(repository.findById(id).orElseThrow())
+                .extracting(Booking::getStatus)
+                .isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    @Test
+    void returns404ForConfirmNotExistingBooking() {
+        // given + when
+        MvcTestResult result = testConfirm(NOT_EXISTING_ID);
+        // then
+        assertThat(result)
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .asString().contains(NOT_EXISTING_ID.toString());
+        assertThat(repository.findAll()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = BookingStatus.class, names = "PENDING", mode = EnumSource.Mode.EXCLUDE)
+    void returns409ForConfirmBookingWithWrongStatus(BookingStatus status) {
+        // given + when
+        Booking saved = repository.save(helper.booking(6L, 9, 12, status));
+        MvcTestResult result = testConfirm(saved.getId());
+        // then
+        assertThat(result)
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .asString().contains(status.toString());
+        assertThat(repository.findAll()).hasSize(1);
+        assertThat(repository.findById(saved.getId()).orElseThrow())
+                .extracting(Booking::getStatus)
+                .isEqualTo(status);
     }
 }
