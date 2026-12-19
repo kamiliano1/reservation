@@ -4,7 +4,6 @@ import com.reservation.resource.dto.ResourceResponse;
 import com.reservation.resource.entity.Resource;
 import com.reservation.resource.entity.ResourceType;
 import com.reservation.resource.repository.ResourceRepository;
-import org.apache.coyote.Response;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,17 +22,13 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.ObjectMapper;
 
-import java.io.UnsupportedEncodingException;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalTime;
-import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
 
 @SpringBootTest(properties = {
         "spring.datasource.username=test",
@@ -51,6 +46,7 @@ public class HttpTest {
 
     @Autowired
     ObjectMapper objectMapper;
+
     Long WRONG_ID = 9999999L;
 
     @BeforeEach
@@ -58,21 +54,27 @@ public class HttpTest {
         repository.deleteAll();
     }
 
-    private MvcTestResult testResult(Long id) {
+    private MvcTestResult testGet(Long id) {
         return tester.get()
                 .uri("/api/resources/" + id)
+                .exchange();
+    }
+
+    private MvcTestResult testPost(String requestBody) {
+        return tester.post()
+                .uri("/api/resources")
                 .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody)
                 .exchange();
     }
 
     private MvcTestResult testDelete(Long id) {
         return tester.delete()
                 .uri("/api/resources/" + id)
-                .contentType(MediaType.APPLICATION_JSON)
                 .exchange();
     }
 
-    private MvcTestResult testUpdate(String requestBody, Long id) {
+    private MvcTestResult testPut(String requestBody, Long id) {
         return tester.put()
                 .uri("/api/resources/" + id)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -80,13 +82,6 @@ public class HttpTest {
                 .exchange();
     }
 
-    private MvcTestResult testResult(String requestBody) {
-        return tester.post()
-                .uri("/api/resources")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(requestBody)
-                .exchange();
-    }
 
     private String body(String field, Object value) {
         Map<String, Object> map = new HashMap<>();
@@ -128,79 +123,93 @@ public class HttpTest {
         return resource;
     }
 
-    private Resource resource(String name, ResourceType type, int hourlyPrice, String openTime, String closeTime, String timezone) {
+    private Resource resource(boolean active) {
         Resource resource = new Resource();
-        resource.setTimezone(timezone);
-        resource.setName(name);
+        resource.setTimezone("UTC");
+        resource.setName("Conference Room");
         resource.setType(ResourceType.DESK);
-        resource.setHourlyPrice(BigDecimal.valueOf(hourlyPrice));
-        resource.setOpenTime(LocalTime.parse(openTime));
-        resource.setCloseTime(LocalTime.parse(closeTime));
+        resource.setHourlyPrice(BigDecimal.valueOf(100.00));
+        resource.setOpenTime(LocalTime.parse("10:00"));
+        resource.setCloseTime(LocalTime.parse("15:00"));
+        resource.setActive(active);
+
         return resource;
     }
 
-    @Test
-    void returns200ForValidReservationId() {
-        // given
+    private void assertMatches(ResourceResponse response, Resource entity) {
+        assertThat(response.id()).isEqualTo(entity.getId());
+        assertThat(response.name()).isEqualTo(entity.getName());
+        assertThat(response.hourlyPrice()).isEqualByComparingTo(entity.getHourlyPrice());
+        assertThat(response.openTime()).isEqualTo(entity.getOpenTime());
+        assertThat(response.type()).isEqualTo(entity.getType());
+        assertThat(response.closeTime()).isEqualTo(entity.getCloseTime());
+        assertThat(response.timezone()).isEqualTo(entity.getTimezone());
+    }
 
+    private void assertUnchanged(Resource saved) {
+        Resource resource = repository.findById(saved.getId()).orElseThrow();
+        assertThat(resource.getId()).isEqualTo(saved.getId());
+        assertThat(resource.getName()).isEqualTo(saved.getName());
+        assertThat(resource.getHourlyPrice()).isEqualByComparingTo(saved.getHourlyPrice());
+        assertThat(resource.getOpenTime()).isEqualTo(saved.getOpenTime());
+        assertThat(resource.getType()).isEqualTo(saved.getType());
+        assertThat(resource.getCloseTime()).isEqualTo(saved.getCloseTime());
+        assertThat(resource.getTimezone()).isEqualTo(saved.getTimezone());
+        assertThat(repository.findAll()).hasSize(1);
+
+    }
+
+    @Test
+    void returns200ForValidResourceId() {
+        // given
         Resource resource = repository.save(resource());
         // when
-        MvcTestResult result = testResult(resource.getId());
+        MvcTestResult result = testGet(resource.getId());
         // then
         assertThat(result).hasStatus(HttpStatus.OK);
         ResourceResponse response = assertThat(result)
                 .bodyJson()
                 .convertTo(ResourceResponse.class)
                 .actual();
-        assertThat(response.id()).isEqualTo(resource.getId());
-        assertThat(response.name()).isEqualTo(resource.getName());
-        assertThat(response.hourlyPrice()).isEqualByComparingTo(resource.getHourlyPrice());
-        assertThat(response.openTime()).isEqualTo(resource.getOpenTime());
-        assertThat(response.closeTime()).isEqualTo(resource.getCloseTime());
-        assertThat(response.timezone()).isEqualTo(resource.getTimezone());
+        assertMatches(response, resource);
     }
 
     @Test
-    void returns201ForValidReservation() {
+    void returns201ForValidResource() {
         // given + when
-        MvcTestResult result = testResult(bodyWith("Conference Room",
+        MvcTestResult result = testPost(bodyWith("Conference Room",
                 ResourceType.DESK, BigDecimal.valueOf(100),
                 "10:00", "15:00", "UTC"));
         // then
-
         assertThat(result).hasStatus(HttpStatus.CREATED);
         ResourceResponse response = assertThat(result)
                 .bodyJson()
                 .convertTo(ResourceResponse.class)
                 .actual();
-        Resource created = repository.findAll().getFirst();
-        assertThat(response.id()).isEqualTo(created.getId());
-        assertThat(response.name()).isEqualTo(created.getName());
-        assertThat(response.hourlyPrice()).isEqualByComparingTo(created.getHourlyPrice());
-        assertThat(response.openTime()).isEqualTo(created.getOpenTime());
-        assertThat(response.closeTime()).isEqualTo(created.getCloseTime());
-        assertThat(response.timezone()).isEqualTo(created.getTimezone());
-        String location = result.getResponse().getHeader(HttpHeaders.LOCATION);
-        assertThat(location).endsWith("/api/resources/" + created.getId());
         assertThat(repository.findAll()).hasSize(1);
+        Resource resource = repository.findAll().getFirst();
+        assertThat(result).bodyJson()
+                .extractingPath("$.timezone")
+                .asString()
+                .contains("UTC");
+        assertThat(result).bodyJson()
+                .extractingPath("$.openTime")
+                .asString()
+                .contains("10:00");
+        assertThat(result).bodyJson()
+                .extractingPath("$.closeTime")
+                .asString()
+                .contains("15:00");
+        assertMatches(response, resource);
+        String location = result.getResponse().getHeader(HttpHeaders.LOCATION);
+        assertThat(location).endsWith("/api/resources/" + resource.getId());
 
     }
 
     @Test
-    void returns400ForInvalidReservation() {
+    void returns404WhenResourceDoesNotExist() {
         // given + when
-        MvcTestResult result = testResult(WRONG_ID);
-        // then
-        assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
-        assertThat(result).bodyJson().extractingPath("$.detail")
-                .asString().contains(WRONG_ID.toString());
-        assertThat(repository.findAll()).isEmpty();
-    }
-
-    @Test
-    void returns400ForWrongOpeningHours() {
-        // given + when
-        MvcTestResult result = testResult(WRONG_ID);
+        MvcTestResult result = testGet(WRONG_ID);
         // then
         assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(result).bodyJson().extractingPath("$.detail")
@@ -226,7 +235,7 @@ public class HttpTest {
     @MethodSource("invalidFields")
     void returnsValidationErrorForInvalidField(String wrongField, Object value, String expectedField) {
         // given + when
-        MvcTestResult result = testResult(body(wrongField, value));
+        MvcTestResult result = testPost(body(wrongField, value));
         // then
         assertThat(result)
                 .hasStatus(HttpStatus.BAD_REQUEST)
@@ -240,11 +249,13 @@ public class HttpTest {
     @ParameterizedTest(name = "wrongField={0}, value={1}, expectedDetail={2}")
     @CsvSource(value = {
             "openTime,        17:00,  Opening time must be before close time",
+            "openTime,        15:00,  Opening time must be before close time",
             "timezone,    EuropeUTC,  Provided wrong zone for resources: EuropeUTC",
+            "timezone,        UTC+1,  Provided wrong zone for resources: UTC+1",
     })
-    void returnsDetailsForInvalidField(String wrongField, Object value, String expectedDetail) {
+    void returnsDetailsForInvalidField(String wrongField, String value, String expectedDetail) {
         // given + when
-        MvcTestResult result = testResult(body(wrongField, value));
+        MvcTestResult result = testPost(body(wrongField, value));
         // then
         assertThat(result)
                 .hasStatus(HttpStatus.BAD_REQUEST)
@@ -255,10 +266,10 @@ public class HttpTest {
 
 
     @Test
-    void returns200ForValidReservationUpdate() {
+    void returns200ForValidResourceUpdate() {
         // given + when
-        Long id = repository.save(resource("Conference Room", ResourceType.MEETING_ROOM, 120, "10:00", "15:00", "UTC")).getId();
-        MvcTestResult result = testUpdate(bodyWith("Ultra Tennis Court",
+        Long id = repository.save(resource()).getId();
+        MvcTestResult result = testPut(bodyWith("Ultra Tennis Court",
                 ResourceType.TENNIS_COURT, BigDecimal.valueOf(170),
                 "11:00", "19:00", "America/Argentina/ComodRivadavia"), id);
         // then
@@ -267,22 +278,23 @@ public class HttpTest {
                 .bodyJson()
                 .convertTo(ResourceResponse.class)
                 .actual();
+        assertThat(repository.findAll()).hasSize(1);
         Resource created = repository.findAll().getFirst();
         assertThat(response.id()).isEqualTo(created.getId());
-        assertThat(response.name()).isEqualTo(created.getName());
-        assertThat(response.hourlyPrice()).isEqualByComparingTo(created.getHourlyPrice());
-        assertThat(response.openTime()).isEqualTo(created.getOpenTime());
-        assertThat(response.closeTime()).isEqualTo(created.getCloseTime());
-        assertThat(response.timezone()).isEqualTo(created.getTimezone());
-        assertThat(repository.findAll()).hasSize(1);
+        assertThat(response.name()).isEqualTo("Ultra Tennis Court");
+        assertThat(response.type()).isEqualTo(ResourceType.TENNIS_COURT);
+        assertThat(response.hourlyPrice()).isEqualByComparingTo(String.valueOf(170));
+        assertThat(response.openTime()).isEqualTo("11:00");
+        assertThat(response.closeTime()).isEqualTo("19:00");
+        assertThat(response.timezone()).isEqualTo("America/Argentina/ComodRivadavia");
 
     }
 
     @Test
-    void returns400ForInvalidReservationIdUpdate() {
+    void returns404WhenResourceUpdateDoesNotExist() {
         // given + when
-        Resource saved = repository.save(resource("Conference Room", ResourceType.MEETING_ROOM, 120, "10:00", "15:00", "UTC"));
-        MvcTestResult result = testUpdate(bodyWith("Ultra Tennis Court",
+        Resource saved = repository.save(resource());
+        MvcTestResult result = testPut(bodyWith("Ultra Tennis Court",
                 ResourceType.TENNIS_COURT, BigDecimal.valueOf(170),
                 "11:00", "19:00", "America/Argentina/ComodRivadavia"), WRONG_ID);
         // then
@@ -290,14 +302,54 @@ public class HttpTest {
                 .bodyJson()
                 .extractingPath("$.detail")
                 .asString().contains(WRONG_ID.toString());
-        Resource created = repository.findAll().getFirst();
-        assertThat(saved.getId()).isEqualTo(created.getId());
-        assertThat(saved.getName()).isEqualTo(created.getName());
-        assertThat(saved.getHourlyPrice()).isEqualByComparingTo(created.getHourlyPrice());
-        assertThat(saved.getOpenTime()).isEqualTo(created.getOpenTime());
-        assertThat(saved.getCloseTime()).isEqualTo(created.getCloseTime());
-        assertThat(saved.getTimezone()).isEqualTo(created.getTimezone());
         assertThat(repository.findAll()).hasSize(1);
+        assertUnchanged(saved);
+
+
+    }
+
+    @Test
+    void returns404WhenGetDeletedResource() {
+        // given + when
+        Resource saved = repository.save(resource(false));
+        System.out.println(saved.getId());
+        Long id = saved.getId();
+        MvcTestResult result = testGet(id);
+        // then
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(result).bodyJson().extractingPath("$.detail")
+                .asString().contains(String.valueOf(id));
+        assertThat(repository.findAll()).hasSize(1);
+    }
+
+    @Test
+    void returns404WhenRemoveDeletedResource() {
+        // given + when
+        Resource saved = repository.save(resource(false));
+        Long id = saved.getId();
+        MvcTestResult result = testDelete(id);
+        // then
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(result).bodyJson().extractingPath("$.detail")
+                .asString().contains(id.toString());
+        assertThat(repository.findAll()).hasSize(1);
+    }
+
+    @Test
+    void returns404WhenUpdateDeletedResource() {
+        // given + when
+        Resource saved = repository.save(resource(false));
+        MvcTestResult result = testPut(bodyWith("Ultra Tennis Court",
+                ResourceType.TENNIS_COURT, BigDecimal.valueOf(170),
+                "11:00", "19:00", "America/Argentina/ComodRivadavia"), WRONG_ID);
+        // then
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .asString().contains(WRONG_ID.toString());
+        assertThat(repository.findAll()).hasSize(1);
+        assertUnchanged(saved);
+
 
     }
 
@@ -305,9 +357,8 @@ public class HttpTest {
     @MethodSource("invalidFields")
     void returnsValidationErrorForInvalidFieldUpdate(String wrongField, Object value, String expectedField) {
         // given + when
-        Resource saved = repository.save(resource("Conference Room", ResourceType.MEETING_ROOM, 120, "10:00", "15:00", "UTC"));
-
-        MvcTestResult result = testUpdate(body(wrongField, value), saved.getId());
+        Resource saved = repository.save(resource());
+        MvcTestResult result = testPut(body(wrongField, value), saved.getId());
         // then
         assertThat(result)
                 .hasStatus(HttpStatus.BAD_REQUEST)
@@ -315,32 +366,39 @@ public class HttpTest {
                 .extractingPath("$.errors")
                 .asInstanceOf(InstanceOfAssertFactories.MAP)
                 .containsOnlyKeys(expectedField);
-        Resource created = repository.findAll().getFirst();
-        assertThat(saved.getId()).isEqualTo(created.getId());
-        assertThat(saved.getName()).isEqualTo(created.getName());
-        assertThat(saved.getHourlyPrice()).isEqualByComparingTo(created.getHourlyPrice());
-        assertThat(saved.getOpenTime()).isEqualTo(created.getOpenTime());
-        assertThat(saved.getCloseTime()).isEqualTo(created.getCloseTime());
-        assertThat(saved.getTimezone()).isEqualTo(created.getTimezone());
         assertThat(repository.findAll()).hasSize(1);
+        assertUnchanged(saved);
+    }
+
+    @ParameterizedTest(name = "wrongField={0}, value={1}, expectedDetail={2}")
+    @CsvSource(value = {
+            "openTime,        17:00,  Opening time must be before close time",
+            "openTime,        15:00,  Opening time must be before close time",
+            "timezone,    EuropeUTC,  Provided wrong zone for resources: EuropeUTC",
+            "timezone,        UTC+1,  Provided wrong zone for resources: UTC+1",
+    })
+    void returnsDetailsForInvalidFieldUpdate(String wrongField, String value, String expectedDetail) {
+        // given + when
+        Resource saved = repository.save(resource());
+        MvcTestResult result = testPut(body(wrongField, value), saved.getId());
+        // then
+        assertThat(result)
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .asString().contains(expectedDetail);
     }
 
     @Test
     void returns204ForDelete() {
         // given + when
-        Resource saved = repository.save(resource("Conference Room", ResourceType.MEETING_ROOM, 120, "10:00", "15:00", "UTC"));
+        Resource saved = repository.save(resource());
         MvcTestResult result = testDelete(saved.getId());
         // then
         assertThat(result).hasStatus(HttpStatus.NO_CONTENT);
-        Resource created = repository.findAll().getFirst();
-        assertThat(saved.getId()).isEqualTo(created.getId());
-        assertThat(saved.getName()).isEqualTo(created.getName());
-        assertThat(saved.getHourlyPrice()).isEqualByComparingTo(created.getHourlyPrice());
-        assertThat(saved.getOpenTime()).isEqualTo(created.getOpenTime());
-        assertThat(saved.getCloseTime()).isEqualTo(created.getCloseTime());
-        assertThat(saved.getTimezone()).isEqualTo(created.getTimezone());
-        assertThat(created.isActive()).isEqualTo(false);
         assertThat(repository.findAll()).hasSize(1);
+        Resource created = repository.findAll().getFirst();
+        assertThat(created.isActive()).isFalse();
     }
 
     @Test
