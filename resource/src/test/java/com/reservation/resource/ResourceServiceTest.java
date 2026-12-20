@@ -4,6 +4,7 @@ import com.reservation.resource.dto.ResourceRequest;
 import com.reservation.resource.dto.ResourceResponse;
 import com.reservation.resource.entity.Resource;
 import com.reservation.resource.entity.ResourceType;
+import com.reservation.resource.exception.InvalidOpeningHoursException;
 import com.reservation.resource.exception.ResourceNotFoundException;
 import com.reservation.resource.exception.WrongZoneException;
 import com.reservation.resource.repository.ResourceRepository;
@@ -107,7 +108,7 @@ public class ResourceServiceTest {
         // given
         ResourceRequest request = request(LocalTime.of(19, 0), LocalTime.of(13, 0));// when + then
         assertThatThrownBy(() -> service.create(request))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidOpeningHoursException.class)
                 .hasMessageContaining("Opening time must be before close time");
     }
 
@@ -116,7 +117,7 @@ public class ResourceServiceTest {
         // given
         ResourceRequest request = request(LocalTime.of(13, 0), LocalTime.of(13, 0)); // when + then
         assertThatThrownBy(() -> service.create(request))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidOpeningHoursException.class)
                 .hasMessageContaining("Opening time must be before close time");
     }
 
@@ -216,7 +217,7 @@ public class ResourceServiceTest {
         ResourceRequest requestWrongHours = request(LocalTime.of(17, 0), LocalTime.of(15, 0));
         // when + then
         assertThatThrownBy(() -> service.update(created.id(), requestWrongHours))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidOpeningHoursException.class)
                 .hasMessageContaining("Opening time must be before close time");
     }
 

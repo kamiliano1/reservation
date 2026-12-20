@@ -28,8 +28,8 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid format in request body");
     }
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    ProblemDetail handleBadRequest(IllegalArgumentException ex) {
+    @ExceptionHandler(InvalidBookingTimeException.class)
+    ProblemDetail handleBadRequest(InvalidBookingTimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 

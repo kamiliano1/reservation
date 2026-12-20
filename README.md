@@ -50,6 +50,7 @@ are no foreign keys between them.
       `concurrencyBookingSameTerm` with `@RepeatedTest(10)`
     - `Resource` has no restrictions, so two concurrent `PUT` calls may overwrite each other
     - Everyone can see other bookings, no authorization required
+    - Default booking sort `startTime` and `id` only works when the customer does not specify a sort value
 
 ## Getting started
 
