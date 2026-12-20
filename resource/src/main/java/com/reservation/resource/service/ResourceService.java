@@ -3,6 +3,7 @@ package com.reservation.resource.service;
 import com.reservation.resource.dto.ResourceRequest;
 import com.reservation.resource.dto.ResourceResponse;
 import com.reservation.resource.entity.Resource;
+import com.reservation.resource.exception.InvalidOpeningHoursException;
 import com.reservation.resource.exception.ResourceNotFoundException;
 import com.reservation.resource.exception.WrongZoneException;
 import com.reservation.resource.repository.ResourceRepository;
@@ -25,7 +26,7 @@ public class ResourceService {
 
     private void validateHours(ResourceRequest request) {
         if (!request.openTime().isBefore(request.closeTime())) {
-            throw new IllegalArgumentException("Opening time must be before close time");
+            throw new InvalidOpeningHoursException();
         }
     }
 
