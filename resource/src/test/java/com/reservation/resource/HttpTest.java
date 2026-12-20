@@ -132,7 +132,6 @@ public class HttpTest {
         resource.setOpenTime(LocalTime.parse("10:00"));
         resource.setCloseTime(LocalTime.parse("15:00"));
         resource.setActive(active);
-
         return resource;
     }
 

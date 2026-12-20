@@ -9,6 +9,7 @@ import com.reservation.booking.exception.ResourceServiceUnavailableException;
 import com.reservation.booking.repository.BookingRepository;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -31,6 +32,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -334,5 +336,30 @@ public class HttpTest {
         assertThat(repository.findById(saved.getId()).orElseThrow())
                 .extracting(Booking::getStatus)
                 .isEqualTo(status);
+    }
+
+    @Test
+    void returnsBookingsSortedByStartTimeThenId() {
+        // given
+        Booking saved = repository.save(helper.booking(3L, 15, 20, BookingStatus.PENDING));
+        Long id1 = saved.getId();
+        Long id2 = repository.save(helper.booking(1L, 15, 20, BookingStatus.PENDING)).getId();
+        Long id3 = repository.save(helper.booking(2L, 15, 20, BookingStatus.PENDING)).getId();
+        Long id4 = repository.save(helper.booking(4L, 12, 20, BookingStatus.PENDING)).getId();
+        saved.setStatus(BookingStatus.CONFIRMED);
+        repository.save(saved);
+        // when
+        MvcTestResult result = tester.get()
+                .uri("/api/bookings")
+                .exchange();
+        // then
+        assertThat(result)
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .extractingPath("$.content[*].id")
+                .asInstanceOf(InstanceOfAssertFactories.LIST)
+                .extracting(Objects::toString)
+                .containsExactly(id4.toString(), id1.toString(), id2.toString(), id3.toString());
+
     }
 }

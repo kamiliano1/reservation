@@ -21,7 +21,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BookingController {
     private final BookingService bookingService;
-    
+
     @GetMapping("/{id}")
     public BookingResponse get(@PathVariable Long id) {
         return bookingService.findById(id);
@@ -31,7 +31,7 @@ public class BookingController {
     public Page<BookingResponse> list(@RequestParam(required = false) String userId,
                                       @RequestParam(required = false) Long resourceId,
                                       @RequestParam(required = false) BookingStatus status,
-                                      @PageableDefault(size = 20, sort = "startTime") Pageable pageable) {
+                                      @PageableDefault(size = 20, sort = {"startTime", "id"}) Pageable pageable) {
         return bookingService.search(userId, resourceId, status, pageable);
 
     }
