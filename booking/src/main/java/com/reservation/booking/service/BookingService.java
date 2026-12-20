@@ -35,7 +35,7 @@ public class BookingService {
 
     private void validateTime(BookingRequest request) {
         if (!request.startTime().isBefore(request.endTime())) {
-            throw new IllegalArgumentException("Start time must be before end time");
+            throw new InvalidBookingTimeException();
         }
     }
 

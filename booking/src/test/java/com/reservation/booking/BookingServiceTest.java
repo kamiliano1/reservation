@@ -166,7 +166,7 @@ public class BookingServiceTest {
     void throwWhenWrongHours() {
         // given + when + then
         assertThatThrownBy(() -> service.create(booking(11L, 12, 10)))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidBookingTimeException.class)
                 .hasMessageContaining("Start time must be before end time");
     }
 
@@ -174,7 +174,7 @@ public class BookingServiceTest {
     void throwWhenExactTime() {
         // given + when + then
         assertThatThrownBy(() -> service.create(booking(11L, 12, 12)))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidBookingTimeException.class)
                 .hasMessageContaining("Start time must be before end time");
     }
 
