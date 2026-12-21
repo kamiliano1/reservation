@@ -1,27 +1,19 @@
 package com.reservation.booking;
 
-import com.reservation.booking.dto.BookingResponse;
 import com.reservation.booking.entity.Booking;
 import com.reservation.booking.entity.BookingStatus;
 import com.reservation.booking.repository.BookingRepository;
 import com.reservation.booking.service.BookingExpirationService;
 import com.reservation.booking.service.BookingService;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.OptimisticLockingFailureException;
 
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.*;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.InstanceOfAssertFactories.set;
 
 @SpringBootTest(properties = {
         "spring.datasource.username=test",

@@ -22,8 +22,6 @@ spring:
         max-page-size: 100
 server:
   port: 8082
-resource-service:
-  url: ${RESOURCE_SERVICE_URL:http://localhost:8081}
 booking:
   pending-ttl: 15m
   expiration-interval: 60s

@@ -7,7 +7,6 @@ import com.reservation.booking.entity.BookingStatus;
 import com.reservation.booking.repository.BookingRepository;
 import com.reservation.booking.service.BookingService;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
