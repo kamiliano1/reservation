@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
-public class HttpTest {
+public class ResourceHttpTest {
     @Autowired
     MockMvcTester tester;
 

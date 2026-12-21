@@ -1,6 +1,5 @@
 package com.reservation.booking;
 
-import com.reservation.booking.config.BookingProperties;
 import com.reservation.booking.entity.Booking;
 import com.reservation.booking.entity.BookingStatus;
 import com.reservation.booking.exception.BookingNotConfirmableException;

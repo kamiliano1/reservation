@@ -9,7 +9,6 @@ import com.reservation.booking.exception.ResourceServiceUnavailableException;
 import com.reservation.booking.repository.BookingRepository;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -45,7 +44,7 @@ import static org.mockito.Mockito.when;
 })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
-public class HttpTest {
+public class BookingHttpTest {
     @Autowired
     MockMvcTester tester;
 

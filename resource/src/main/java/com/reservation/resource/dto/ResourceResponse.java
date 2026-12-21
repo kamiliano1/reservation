@@ -2,7 +2,6 @@ package com.reservation.resource.dto;
 
 import com.reservation.resource.entity.Resource;
 import com.reservation.resource.entity.ResourceType;
-import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalTime;
