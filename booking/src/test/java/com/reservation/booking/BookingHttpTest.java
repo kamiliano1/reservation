@@ -44,7 +44,7 @@ import static org.mockito.Mockito.when;
 })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
-public class HttpTest {
+public class BookingHttpTest {
     @Autowired
     MockMvcTester tester;
 

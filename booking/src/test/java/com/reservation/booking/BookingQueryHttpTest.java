@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
-public class BookingControllerTest {
+public class BookingQueryHttpTest {
 
     @Autowired
     MockMvcTester tester;
