@@ -48,11 +48,12 @@ are no foreign keys between them.
     - Default values: `booking.pending-ttl: 15m`, `booking.expiration-interval: 60s`
     - When booking the same date multiple times, a delay may occur due to a detected deadlock
       `concurrencyBookingSameTerm` with `@RepeatedTest(10)`
-    - `Resource` has no restrictions, so two concurrent `PUT` calls may overwrite each other
+    - `Resource` has no blocking, so two concurrent `PUT` calls may overwrite each other
     - Everyone can see other bookings, no authorization required
+    - PUT changes the resource's hours and timezone without checking existing reservations
     - Default booking sort `startTime` and `id` only works when the customer does not specify a sort value
 
-## Getting started
+- ## Getting started
 
 Requirements: Java 21, Docker, Maven.
 Working Resource Service address: `RESOURCE_SERVICE_URL`
@@ -167,7 +168,7 @@ docker compose up -d postgres
     - Windows (PowerShell): `$env:POSTGRES_USER="..."; $env:POSTGRES_PASSWORD="..."`
     - Linux/Mac: `export POSTGRES_USER=...` and `export POSTGRES_PASSWORD=...` (one per line)
 - When you run the services from the IDE, set the same variables in the Run Configuration.
-- `application.yml` points to `localhost`. When the services run in Docker, this value is overridden by the
+- `application.yaml` points to `localhost`. When the services run in Docker, this value is overridden by the
   `SPRING_DATASOURCE_URL` variable set for each service in `docker-compose.yaml`.
 
 #### Troubleshooting
@@ -214,7 +215,8 @@ curl -X GET http://localhost:8081/api/resources
     "type": "TENNIS_COURT",
     "hourlyPrice": 100,
     "openTime": "11:00:00",
-    "closeTime": "15:00:00"
+    "closeTime": "15:00:00",
+    "timezone": "Europe/Warsaw"
   }
 ]
 ```
@@ -442,18 +444,17 @@ curl -X POST http://localhost:8082/api/bookings -H "Content-Type: application/js
 ##### Example Response
 
 ```http
-Location: 	http://localhost:8082/api/bookings/1
+Location: http://localhost:8082/api/bookings/1
 ```
 
 ```json
 {
-  "id": 1,
-  "name": "Conference Room Updated",
-  "type": "MEETING_ROOM",
-  "hourlyPrice": 120.00,
-  "openTime": "11:00:00",
-  "closeTime": "16:00:00",
-  "timezone": "UTC"
+  "id": 2,
+  "resourceId": 1,
+  "userId": "John",
+  "startTime": "2029-01-01T11:00:00Z",
+  "endTime": "2029-01-01T12:00:00Z",
+  "status": "PENDING"
 }
 ```
 
@@ -609,7 +610,7 @@ curl -X POST http://localhost:8082/api/bookings/1/confirm
   "resourceId": 1,
   "userId": "John",
   "startTime": "2029-01-01T11:00:00Z",
-  "endTime": "2029-01-01T12:01:00Z",
+  "endTime": "2029-01-01T12:00:00Z",
   "status": "CONFIRMED"
 }
 ```
@@ -657,16 +658,28 @@ curl -X POST http://localhost:8082/api/bookings/1/confirm
 - **`spring.jpa.hibernate.ddl-auto=validate`.** At every startup Hibernate checks that table and column names and types
   match the entities. If they do not, the application does not start, so the problem is visible immediately and not
   later, when data is being saved. Hibernate only validates the schema, while Flyway changes it through migrations.
-  -**Optimistic lock** using `@Version`. This is a pessimistic lock because it occurs rarely, and rows are not locked.
-  `@Version` protects existing reservations and prevents new ones, returning a `409` error to the
+- **Optimistic lock** using `@Version`. This happens rarely, hence the name `optimistic`; the records are not
+  locked. It occurs, for example, when we confirm our reservation and, at the same time, another person does the
+  same. Both reservations were retrieved with a status of “`Pending`” and version `0`; our confirmation changes its
+  version to `1`, and when the other person tries to confirm theirs, they get an exception because their version 0
+  does not match the version in the database. If the time between the reservations were even slightly longer, the
+  other person would simply receive a message stating that the date is already booked. A similar situation occurs
+  during a reservation when it has expired at the same time. We have a “`Pending`” status while loading, but it has
+  been changed to “expired,” which also increments its version number. Ultimately, our reservation attempt will fail
+  because the version numbers do not match. `@Version` protects existing reservations and prevents new ones, returning a
+  `409` error to the
   user.
-  -**Batch closing**. This involves manually incrementing the version `b.version = b.version + 1`, which causes batch
+- **Batch closing**. This involves manually incrementing the version `b.version = b.version + 1`, which causes batch
   queries to bypass Hibernate.
+- **Deadlock**. When creating the same resource multiple times, error `409` occurs
+- **Extensions**. Created extensions with proper information for the customer instead of `IllegalArgumentException`
+- **Timezone**. The resource's time zone is of type `Instant`, and the opening hours also include the specified time
+  zone
 
 ## Tests
 
-To run the tests, execute `mvn test` in the `resource-service` directory. To start booking test run `mvn test` in the
-`booking-service` Docker must be running, because Testcontainers starts a PostgreSQL container for the tests. No
+To run the tests, execute `mvn test` in the `resource` directory. To start booking test run `mvn test` in the
+`booking` Docker must be running, because Testcontainers starts a PostgreSQL container for the tests. No
 environment variables or `.env` file are needed to run the tests
 
 Test groups:
@@ -678,8 +691,11 @@ Test groups:
 - **Database constraints:** saving invalid data directly through the repository (bypassing the service) is rejected by
   the database.
 - **Timezone validation:** validate timezone for given resource
+- **Http:** The tests verify the correct response code whether the data entered is correct or incorrect. Additionally,
+  the response is verified to ensure it is correct based on the data provided. When creating a resource, the contents of
+  the “Location” field are also verified.
 
-Test groups in `booking-service`:
+Test groups in `booking`:
 
 - **Create:** a booking is created.
 - **Time validation:** Check for time compatibility based on the assigned resource and whether the reservation falls
@@ -690,4 +706,10 @@ Test groups in `booking-service`:
 - **Booking expiration:** Check if booking with status `PENDING` expired after `TTL`, 15 minutes.
 - **Concurrent case:** Check if only 1 booking is confirmed with 20 threads. Delay might occur with booking the same
   request `concurrencyBookingSameTerm` with `RepeatTest()` more than 1
+- When confirming multiple reservations simultaneously, one reservation is marked as `CONFIRMED`, and the same
+  reservation date is created multiple times, one reservation will be successful and the rest will return a `409` error.
 - **Booking search:** Check booking search with given parameters and validate pagination.
+- **Optimistic Locking:** Check the optimistic locking
+- **Http:** The tests verify the correct response code whether the data entered is correct or incorrect. Additionally,
+  the response is verified to ensure it is correct based on the data provided. When creating a reservation,
+  the contents of the “Location” field are also verified. Reservations are sorted by `startTime` and then by `id`.
