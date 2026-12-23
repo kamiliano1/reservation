@@ -7,6 +7,7 @@ import com.reservation.booking.exception.InvalidSortException;
 import com.reservation.booking.repository.BookingRepository;
 import com.reservation.booking.service.BookingService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -20,6 +21,7 @@ import org.springframework.data.domain.Sort;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -63,6 +65,11 @@ public class BookingSearchTest {
                 PageRequest.of(pageNumber, pageSize, Sort.by("startTime", "id")));
     }
 
+    public Page<BookingResponse> tiebreaker(int pageNumber, int pageSize) {
+        return service.search(null, null, null,
+                PageRequest.of(pageNumber, pageSize, Sort.by("status")));
+    }
+
     public void createBookings() {
         repository.saveAll(List.of(
                 booking("John", 1L, 7, 8, BookingStatus.PENDING),
@@ -83,7 +90,7 @@ public class BookingSearchTest {
     }
 
     @Test
-    public void searchWithoutFilter() {
+    void searchWithoutFilter() {
         // given
         createBookings();
         // when
@@ -117,7 +124,7 @@ public class BookingSearchTest {
     }
 
     @Test
-    public void pagination() {
+    void pagination() {
         // given
         createBookings();
         // when
@@ -134,7 +141,7 @@ public class BookingSearchTest {
     }
 
     @Test
-    public void descendingPagination() {
+    void descendingPagination() {
         // given
         createBookings();
         // when
@@ -146,7 +153,7 @@ public class BookingSearchTest {
     }
 
     @Test
-    public void thrownWheInvalidTypeOfSort() {
+    void thrownWheInvalidTypeOfSort() {
         // given
         createBookings();
         String invalidField = "bookingId";
@@ -158,5 +165,26 @@ public class BookingSearchTest {
 
     }
 
+    @Test
+    void ordersByIdWhenSortValuesAreEqual() {
+        // given
+        repository.saveAll(List.of(
+                booking("John", 1L, 7, 8, BookingStatus.PENDING),
+                booking("Tywin", 2L, 7, 8, BookingStatus.PENDING),
+                booking("Andrew", 3L, 7, 8, BookingStatus.PENDING),
+                booking("Mathew", 4L, 7, 8, BookingStatus.PENDING),
+                booking("Tom", 5L, 7, 8, BookingStatus.PENDING)
+        ));
+        List<String> names = new ArrayList<>();
+        // when
+        for (int i = 0; i < 5; i++) {
+            names.add(tiebreaker(i, 1).getContent().getFirst().userId());
+        }
+        // then
+        assertThat(names).containsExactly("John", "Tywin", "Andrew", "Mathew", "Tom");
+        Page<BookingResponse> page = tiebreaker(0, 1);
+        assertThat(page.getTotalPages()).isEqualTo(5);
+        assertThat(page.getTotalElements()).isEqualTo(5);
+    }
 
 }

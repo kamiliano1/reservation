@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -138,7 +139,10 @@ public class BookingService {
                                         BookingStatus status,
                                         Pageable pageable) {
         validateSort(pageable);
+        Sort sort = pageable.getSort().and(Sort.by("id"));
+        Pageable pageableWithId = PageRequest.of(pageable.getPageNumber(),
+                pageable.getPageSize(), sort);
         Specification<Booking> spec = Specification.allOf(hasUserId(userId), hasResourceId(resourceId), hasStatus(status));
-        return repository.findAll(spec, pageable).map(BookingResponse::from);
+        return repository.findAll(spec, pageableWithId).map(BookingResponse::from);
     }
 }
