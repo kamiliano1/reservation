@@ -38,6 +38,18 @@ are no foreign keys between them.
 
 ## Plan
 
+- Postman collection for both `resource` and `booking` services
+- Login using Keycloak
+- API gateway
+- availability endpoint `GET /api/bookings/availability`, to check whether a given resource is available on the
+  specified date
+- Kafka with an outbox: Kafka so that the service receives an event when a reservation is confirmed; the outbox to
+  prevent the event from being lost in a situation where a reservation is confirmed but, at the same time, an
+  application error occurs—in which case the event will not be sent to Kafka. After adding to the outbox table, which
+  has a flag indicating that it has been sent, the flag is updated when the event is sent; and if the application is
+  shut down, a scheduled task reads the rows that were not sent, and the event is not lost. It is possible that a row
+  will be sent twice if it was sent but the flag was not updated
+
 ## Limitations
 
 - Booking
@@ -53,7 +65,7 @@ are no foreign keys between them.
     - PUT changes the resource's hours and timezone without checking existing reservations
     - Default booking sort `startTime` and `id` only works when the customer does not specify a sort value
 
-- ## Getting started
+## Getting started
 
 Requirements: Java 21, Docker, Maven.
 Working Resource Service address: `RESOURCE_SERVICE_URL`
@@ -87,7 +99,7 @@ docker compose up -d --build
 
 #### Checking that everything works
 
-- `resource-service` runs on port 8081, `booking-service` on 8082 and Postgres on 5432.
+- `resource-service` runs on port 8081, `booking-service` on 8082 and `Postgres` on 5432.
 - `docker compose ps` should show the database as `healthy`.
 - `docker compose logs -f booking` follows the logs of `booking-service`.
 
@@ -678,9 +690,10 @@ curl -X POST http://localhost:8082/api/bookings/1/confirm
 
 ## Tests
 
-To run the tests, execute `mvn test` in the `resource` directory. To start booking test run `mvn test` in the
-`booking` Docker must be running, because Testcontainers starts a PostgreSQL container for the tests. No
-environment variables or `.env` file are needed to run the tests
+To run the tests, execute `mvn test` in the `resource` directory.
+To start booking test run `mvn test` in the `booking` directory.
+Docker must be running, because Testcontainers starts a PostgreSQL container for the tests. No environment variables or
+`.env` file are needed to run the tests
 
 Test groups:
 
