@@ -39,16 +39,18 @@ are no foreign keys between them.
 ## Plan
 
 - Postman collection for both `resource` and `booking` services
-- Login using Keycloak
+- Login using Keycloak, `userId` will be taken from the token, and only the owner will be able to cancel the reservation
 - API gateway
-- availability endpoint `GET /api/bookings/availability`, to check whether a given resource is available on the
-  specified date
-- Kafka with an outbox: Kafka so that the service receives an event when a reservation is confirmed; the outbox to
-  prevent the event from being lost in a situation where a reservation is confirmed but, at the same time, an
-  application error occurs—in which case the event will not be sent to Kafka. After adding to the outbox table, which
-  has a flag indicating that it has been sent, the flag is updated when the event is sent; and if the application is
-  shut down, a scheduled task reads the rows that were not sent, and the event is not lost. It is possible that a row
-  will be sent twice if it was sent but the flag was not updated
+- Availability endpoint `GET /api/bookings/availability`, returns the available time slots for the specified resource on
+  the specified date
+- Kafka with outbox:
+    - Other services receive events regarding reservations.
+    - The outbox: reservation status changes, and the event are recorded in a single transaction. In the event of an
+      application failure, the event will not be lost.
+    - The scheduled task sends any rows that were not sent and changes their status to `sent`. This guarantees that
+      messages are sent at least once.
+    - The recipient may receive duplicates.
+- GitHub Actions
 
 ## Limitations
 
@@ -670,23 +672,24 @@ curl -X POST http://localhost:8082/api/bookings/1/confirm
 - **`spring.jpa.hibernate.ddl-auto=validate`.** At every startup Hibernate checks that table and column names and types
   match the entities. If they do not, the application does not start, so the problem is visible immediately and not
   later, when data is being saved. Hibernate only validates the schema, while Flyway changes it through migrations.
-- **Optimistic lock** using `@Version`. This happens rarely, hence the name `optimistic`; the records are not
-  locked. It occurs, for example, when we confirm our reservation and, at the same time, another person does the
-  same. Both reservations were retrieved with a status of “`Pending`” and version `0`; our confirmation changes its
-  version to `1`, and when the other person tries to confirm theirs, they get an exception because their version 0
-  does not match the version in the database. If the time between the reservations were even slightly longer, the
-  other person would simply receive a message stating that the date is already booked. A similar situation occurs
-  during a reservation when it has expired at the same time. We have a “`Pending`” status while loading, but it has
-  been changed to “expired,” which also increments its version number. Ultimately, our reservation attempt will fail
-  because the version numbers do not match. `@Version` protects existing reservations and prevents new ones, returning a
-  `409` error to the
-  user.
-- **Batch closing**. This involves manually incrementing the version `b.version = b.version + 1`, which causes batch
-  queries to bypass Hibernate.
-- **Deadlock**. When creating the same resource multiple times, error `409` occurs
-- **Extensions**. Created extensions with proper information for the customer instead of `IllegalArgumentException`
-- **Timezone**. The resource's time zone is of type `Instant`, and the opening hours also include the specified time
-  zone
+- **No overlapping bookings**. Using `EXCLUDE USING gist` it rejects overlapping `PENDING` and `CONFIRMED` bookings
+  for the same resource. With `[)`, the 10:00–11:00 and 11:00–12:00 bookings do not overlap. If a violation occurs,
+  the client receives a `409` error message.
+- **Optimistic lock** using `@Version`. We assume that conflicts happens rarely, hence the name `optimistic`; the
+  records are not locked. A conflict occurs, for example, when two requests confirm the same booking at the same time.
+  The client receives `409` error.
+- **Bulk expiration update**. Expiring `PENDING` bookings is a bulk update that bypasses Hibernate, so the query
+  increments version itself.
+- **Deadlock**. Concurrent booking creation for the same resource and same time, may cause deadlock and service return
+  exception with error code `409`.
+- **Own exceptions**. A violation of business rules—such as providing incorrect opening hours—has its own exception with
+  a message for the customer and code `400` instead of an `IllegalArgumentException`.
+- **Timezone**. Requests are received as `Instant`; the resource has a time zone identifier, e.g., `Europe/Warsaw`, and
+  opening hours specified as `LocalTime`. The service converts `Instant` to the time in the resource's time zone, and a
+  comparison with the opening hours is then performed.
+- **Automatic expiration**. After `TTL`, default `15m`, bookings with `PENDING` status are switched to `EXPIRED`
+- **Stable sorting**. Search always adds `id` as the last sort element. The records are not duplicated and do not
+  disappear between pages.
 
 ## Tests
 
