@@ -15,6 +15,7 @@ public class BookingExpirationJob {
 
     @Scheduled(fixedDelayString = "${booking.expiration-interval}")
     public void run() {
+        
         service.expirePendingBookings(Instant.now());
     }
 }
