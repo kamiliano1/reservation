@@ -235,7 +235,7 @@ public class BookingServiceTest {
         service.create(booking(11L, 10, 12));
         // then
         assertThat(repository.findAll())
-                .hasSize(3)
+                .hasSize(2)
                 .extracting(Booking::getStatus)
                 .containsExactlyInAnyOrder(BookingStatus.CANCELLED, BookingStatus.PENDING);
 
