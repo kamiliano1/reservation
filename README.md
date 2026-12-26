@@ -1,6 +1,5 @@
 # Reservation Platform
 
-
 [![CI](https://github.com/kamiliano1/reservation/actions/workflows/ci.yml/badge.svg)](https://github.com/kamiliano1/reservation/actions/workflows/ci.yml)
 
 Reservation Platform is a microservice-based system for booking places such as courts, rooms and desks.
