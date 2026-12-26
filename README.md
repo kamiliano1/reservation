@@ -1,5 +1,66 @@
 # Reservation Platform
 
+- [Reservation Platform](#reservation-platform)
+    - [Tech stack](#tech-stack)
+    - [Status](#status)
+    - [Architecture](#architecture)
+    - [Plan](#plan)
+    - [Postman collection](#postman-collection)
+    - [Limitations](#limitations)
+    - [Getting started](#getting-started)
+        - [Running with Docker](#running-with-docker)
+            - [Requirements](#requirements)
+            - [Configuration](#configuration)
+            - [Start](#start)
+            - [Checking that everything works](#checking-that-everything-works)
+            - [Quick test](#quick-test)
+            - [Stopping](#stopping)
+            - [Running the services without Docker (development)](#running-the-services-without-docker-development)
+            - [Troubleshooting](#troubleshooting)
+    - [Services](#services)
+        - [Resource](#resource)
+        - [Booking](#booking)
+    - [API](#api)
+        - [Endpoints](#endpoints)
+            - [GET /api/resources](#get-apiresources)
+                - [Example Request](#example-request)
+                - [Example Response](#example-response)
+                - [Status Codes](#status-codes)
+            - [POST /api/resources](#post-apiresources)
+                - [Request Body](#request-body)
+                - [Example Request](#example-request-1)
+                - [Example Response](#example-response-1)
+                - [Status Codes](#status-codes-1)
+            - [GET /api/resources/{id}](#get-apiresourcesid)
+                - [Example Request](#example-request-2)
+                - [Example Response](#example-response-2)
+                - [Status Codes](#status-codes-2)
+            - [PUT /api/resources/{id}](#put-apiresourcesid)
+                - [Example Request](#example-request-3)
+                - [Example Response](#example-response-3)
+                - [Status Codes](#status-codes-3)
+            - [DELETE /api/resources/{id}](#delete-apiresourcesid)
+                - [Example Request](#example-request-4)
+                - [Status Codes](#status-codes-4)
+            - [POST /api/bookings](#post-apibookings)
+                - [Request Body](#request-body-1)
+                - [Example Request](#example-request-5)
+                - [Example Response](#example-response-4)
+                - [Status Codes](#status-codes-5)
+            - [GET /api/bookings](#get-apibookings)
+                - [Example Request](#example-request-6)
+                - [Example Response](#example-response-5)
+                - [Status Codes](#status-codes-6)
+            - [DELETE /api/bookings/{id}](#delete-apibookingsid)
+                - [Example Request](#example-request-7)
+                - [Status Codes](#status-codes-7)
+            - [POST /api/bookings/{id}/confirm](#post-apibookingsidconfirm)
+                - [Example Request](#example-request-8)
+                - [Example Response](#example-response-6)
+                - [Status Codes](#status-codes-8)
+    - [Design decisions](#design-decisions)
+    - [Tests](#tests)
+
 [![CI](https://github.com/kamiliano1/reservation/actions/workflows/ci.yml/badge.svg)](https://github.com/kamiliano1/reservation/actions/workflows/ci.yml)
 
 Reservation Platform is a microservice-based system for booking places such as courts, rooms and desks.
@@ -40,19 +101,27 @@ are no foreign keys between them.
 
 ## Plan
 
-- Postman collection for both `resource` and `booking` services
-- Login using Keycloak, `userId` will be taken from the token, and only the owner will be able to cancel the reservation
-- API gateway
-- Availability endpoint `GET /api/bookings/availability`, returns the available time slots for the specified resource on
+- [x] Postman collection for both `resource` and `booking` services
+- [x] GitHub Actions
+- [ ] Login using Keycloak, `userId` will be taken from the token, and only the owner will be able to cancel the
+  reservation
+- [ ] API gateway
+- [ ] Availability endpoint `GET /api/bookings/availability`, returns the available time slots for the specified
+  resource on
   the specified date
-- Kafka with outbox:
+- [ ] Kafka with outbox:
     - Other services receive events regarding reservations.
     - The outbox: reservation status changes, and the event are recorded in a single transaction. In the event of an
       application failure, the event will not be lost.
     - The scheduled task sends any rows that were not sent and changes their status to `sent`. This guarantees that
       messages are sent at least once.
     - The recipient may receive duplicates.
-- GitHub Actions
+
+## Postman collection
+
+To test all endpoints, there is a Postman collection in the `docs/postman/collection.json` folder. It contains 11 items
+that test both the `booking` and `resource` services. Simply import it and run it in Postman. Environment variables are
+already implemented, so no additional configuration is required. For proper operation, both services must be running.
 
 ## Limitations
 
@@ -340,7 +409,7 @@ curl -X GET http://localhost:8081/api/resources/1
   "id": 4,
   "name": "Conference Room",
   "type": "MEETING_ROOM",
-  "hourlyPrice": 100.00,
+  "hourlyPrice": 100.0,
   "openTime": "10:00:00",
   "closeTime": "15:00:00",
   "timezone": "UTC"
@@ -358,7 +427,66 @@ curl -X GET http://localhost:8081/api/resources/1
 
 Update an existing resource.
 
-##### Request Body
+- [Reservation Platform](#reservation-platform)
+    - [Tech stack](#tech-stack)
+    - [Status](#status)
+    - [Architecture](#architecture)
+    - [Plan](#plan)
+    - [Postman collection](#postman-collection)
+    - [Limitations](#limitations)
+    - [Getting started](#getting-started)
+        - [Running with Docker](#running-with-docker)
+            - [Requirements](#requirements)
+            - [Configuration](#configuration)
+            - [Start](#start)
+            - [Checking that everything works](#checking-that-everything-works)
+            - [Quick test](#quick-test)
+            - [Stopping](#stopping)
+            - [Running the services without Docker (development)](#running-the-services-without-docker-development)
+            - [Troubleshooting](#troubleshooting)
+    - [Services](#services)
+        - [Resource](#resource)
+        - [Booking](#booking)
+    - [API](#api)
+        - [Endpoints](#endpoints)
+            - [GET /api/resources](#get-apiresources)
+                - [Example Request](#example-request)
+                - [Example Response](#example-response)
+                - [Status Codes](#status-codes)
+            - [POST /api/resources](#post-apiresources)
+                - [Request Body](#request-body)
+                - [Example Request](#example-request-1)
+                - [Example Response](#example-response-1)
+                - [Status Codes](#status-codes-1)
+            - [GET /api/resources/{id}](#get-apiresourcesid)
+                - [Example Request](#example-request-2)
+                - [Example Response](#example-response-2)
+                - [Status Codes](#status-codes-2)
+            - [PUT /api/resources/{id}](#put-apiresourcesid)
+                - [Example Request](#example-request-3)
+                - [Example Response](#example-response-3)
+                - [Status Codes](#status-codes-3)
+            - [DELETE /api/resources/{id}](#delete-apiresourcesid)
+                - [Example Request](#example-request-4)
+                - [Status Codes](#status-codes-4)
+            - [POST /api/bookings](#post-apibookings)
+                - [Request Body](#request-body-1)
+                - [Example Request](#example-request-5)
+                - [Example Response](#example-response-4)
+                - [Status Codes](#status-codes-5)
+            - [GET /api/bookings](#get-apibookings)
+                - [Example Request](#example-request-6)
+                - [Example Response](#example-response-5)
+                - [Status Codes](#status-codes-6)
+            - [DELETE /api/bookings/{id}](#delete-apibookingsid)
+                - [Example Request](#example-request-7)
+                - [Status Codes](#status-codes-7)
+            - [POST /api/bookings/{id}/confirm](#post-apibookingsidconfirm)
+                - [Example Request](#example-request-8)
+                - [Example Response](#example-response-6)
+                - [Status Codes](#status-codes-8)
+    - [Design decisions](#design-decisions)
+    - [Tests](#tests)
 
 | Parameter   | Type      | Required | Description                                                            |
 |-------------|-----------|----------|------------------------------------------------------------------------|
@@ -700,7 +828,7 @@ To start booking test run `mvn test` in the `booking` directory.
 Docker must be running, because Testcontainers starts a PostgreSQL container for the tests. No environment variables or
 `.env` file are needed to run the tests
 
-Test groups:
+Test groups in `resource`:
 
 - **Create and read:** a resource is created and can be found by its id.
 - **Hours validation:** invalid opening hours return an error, both when creating and when updating a resource.
