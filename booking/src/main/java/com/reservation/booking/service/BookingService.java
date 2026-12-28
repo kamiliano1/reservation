@@ -1,9 +1,7 @@
 package com.reservation.booking.service;
 
 import com.reservation.booking.clients.ResourceLookup;
-import com.reservation.booking.dto.BookingRequest;
-import com.reservation.booking.dto.BookingResponse;
-import com.reservation.booking.dto.ResourceDto;
+import com.reservation.booking.dto.*;
 import com.reservation.booking.entity.Booking;
 import com.reservation.booking.entity.BookingStatus;
 import com.reservation.booking.exception.*;
@@ -20,10 +18,8 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
+import java.time.*;
+import java.util.ArrayList;
 import java.util.List;
 
 import static com.reservation.booking.specifications.BookingSpecifications.*;
@@ -36,6 +32,7 @@ public class BookingService {
     private final BookingRepository repository;
     private final ResourceLookup resourceLookup;
     private static final List<String> ALLOWED_SORT_FIELDS = List.of("startTime", "endTime", "status", "id");
+    private static final List<BookingStatus> AVAILABLE_ACTIVE_STATUSES = List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED);
 
     private void validateTime(BookingRequest request) {
         if (!request.startTime().isBefore(request.endTime())) {
@@ -49,6 +46,29 @@ public class BookingService {
                 throw new InvalidSortException(ALLOWED_SORT_FIELDS, order.getProperty());
             }
         }
+    }
+
+    @Transactional
+    public AvailabilityResponse getAvailability(Long resourceId, LocalDate date) {
+        ResourceDto resource = resourceLookup.getResource(resourceId);
+        ZoneId timezone = ZoneId.of(resource.timezone());
+        Instant beginning = date.atStartOfDay(timezone).toInstant();
+        Instant end = date.plusDays(1).atStartOfDay(timezone).toInstant();
+        List<AvailableSlot> availableSlots = new ArrayList<>();
+        List<Booking> bookings = repository.findActiveInRange(resourceId, AVAILABLE_ACTIVE_STATUSES, beginning, end);
+        LocalTime index = resource.openTime();
+        for (Booking booking : bookings) {
+            LocalTime bookingStart = booking.getStartTime().atZone(timezone).toLocalTime();
+            LocalTime bookingEnd = booking.getEndTime().atZone(timezone).toLocalTime();
+            if (bookingStart.isAfter(index)) {
+                availableSlots.add(new AvailableSlot(index, bookingStart));
+            }
+            index = bookingEnd;
+        }
+        if (index.isBefore(resource.closeTime())) {
+            availableSlots.add(new AvailableSlot(index, resource.closeTime()));
+        }
+        return new AvailabilityResponse(resourceId, date, timezone.toString(), availableSlots);
     }
 
     private void applyRequest(Booking booking, BookingRequest request) {

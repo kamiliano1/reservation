@@ -1,5 +1,6 @@
 package com.reservation.booking.controller;
 
+import com.reservation.booking.dto.AvailabilityResponse;
 import com.reservation.booking.dto.BookingRequest;
 import com.reservation.booking.dto.BookingResponse;
 import com.reservation.booking.entity.BookingStatus;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/bookings")
@@ -24,6 +26,13 @@ public class BookingController {
     @GetMapping("/{id}")
     public BookingResponse get(@PathVariable Long id) {
         return bookingService.findById(id);
+    }
+
+
+    @GetMapping("/availability")
+    public AvailabilityResponse getAvailability(@RequestParam Long resourceId,
+                                                @RequestParam LocalDate date) {
+        return bookingService.getAvailability(resourceId, date);
     }
 
     @GetMapping
