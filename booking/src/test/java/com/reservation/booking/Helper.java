@@ -42,6 +42,28 @@ public class Helper {
         return booking;
     }
 
+    public Booking booking(Long resourceId, long startTime, long endTime, String day, BookingStatus status) {
+        Booking booking = new Booking();
+        booking.setResourceId(resourceId);
+        booking.setUserId("New User");
+        Instant startDate = Instant.parse(day + "T00:00:00Z");
+        booking.setStartTime(startDate.plus(startTime, ChronoUnit.HOURS));
+        booking.setEndTime(startDate.plus(endTime, ChronoUnit.HOURS));
+        booking.setStatus(status);
+        return booking;
+    }
+
+    public Booking booking(Long resourceId, long startTime, long endTime, BookingStatus status, long addDays) {
+        Booking booking = new Booking();
+        booking.setResourceId(resourceId);
+        booking.setUserId("New User");
+        Instant time = Instant.parse("2029-01-01T00:00:00Z").plus(addDays, ChronoUnit.DAYS);
+        booking.setStartTime(time.plus(startTime, ChronoUnit.HOURS));
+        booking.setEndTime(time.plus(endTime, ChronoUnit.HOURS));
+        booking.setStatus(status);
+        return booking;
+    }
+
     public Booking booking(String userId, Long resourceId, BookingStatus status) {
         Booking booking = new Booking();
         booking.setResourceId(resourceId);
@@ -80,5 +102,14 @@ public class Helper {
                 LocalTime.of(open, 0),
                 LocalTime.of(close, 0),
                 "UTC");
+    }
+
+    public ResourceDto resource(Long id, int open, int close, String timezone) {
+        return new ResourceDto(id, "TennisCourt 1st",
+                ResourceType.TENNIS_COURT,
+                new BigDecimal("100.00"),
+                LocalTime.of(open, 0),
+                LocalTime.of(close, 0),
+                timezone);
     }
 }
