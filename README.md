@@ -1,66 +1,5 @@
 # Reservation Platform
 
-- [Reservation Platform](#reservation-platform)
-    - [Tech stack](#tech-stack)
-    - [Status](#status)
-    - [Architecture](#architecture)
-    - [Plan](#plan)
-    - [Postman collection](#postman-collection)
-    - [Limitations](#limitations)
-    - [Getting started](#getting-started)
-        - [Running with Docker](#running-with-docker)
-            - [Requirements](#requirements)
-            - [Configuration](#configuration)
-            - [Start](#start)
-            - [Checking that everything works](#checking-that-everything-works)
-            - [Quick test](#quick-test)
-            - [Stopping](#stopping)
-            - [Running the services without Docker (development)](#running-the-services-without-docker-development)
-            - [Troubleshooting](#troubleshooting)
-    - [Services](#services)
-        - [Resource](#resource)
-        - [Booking](#booking)
-    - [API](#api)
-        - [Endpoints](#endpoints)
-            - [GET /api/resources](#get-apiresources)
-                - [Example Request](#example-request)
-                - [Example Response](#example-response)
-                - [Status Codes](#status-codes)
-            - [POST /api/resources](#post-apiresources)
-                - [Request Body](#request-body)
-                - [Example Request](#example-request-1)
-                - [Example Response](#example-response-1)
-                - [Status Codes](#status-codes-1)
-            - [GET /api/resources/{id}](#get-apiresourcesid)
-                - [Example Request](#example-request-2)
-                - [Example Response](#example-response-2)
-                - [Status Codes](#status-codes-2)
-            - [PUT /api/resources/{id}](#put-apiresourcesid)
-                - [Example Request](#example-request-3)
-                - [Example Response](#example-response-3)
-                - [Status Codes](#status-codes-3)
-            - [DELETE /api/resources/{id}](#delete-apiresourcesid)
-                - [Example Request](#example-request-4)
-                - [Status Codes](#status-codes-4)
-            - [POST /api/bookings](#post-apibookings)
-                - [Request Body](#request-body-1)
-                - [Example Request](#example-request-5)
-                - [Example Response](#example-response-4)
-                - [Status Codes](#status-codes-5)
-            - [GET /api/bookings](#get-apibookings)
-                - [Example Request](#example-request-6)
-                - [Example Response](#example-response-5)
-                - [Status Codes](#status-codes-6)
-            - [DELETE /api/bookings/{id}](#delete-apibookingsid)
-                - [Example Request](#example-request-7)
-                - [Status Codes](#status-codes-7)
-            - [POST /api/bookings/{id}/confirm](#post-apibookingsidconfirm)
-                - [Example Request](#example-request-8)
-                - [Example Response](#example-response-6)
-                - [Status Codes](#status-codes-8)
-    - [Design decisions](#design-decisions)
-    - [Tests](#tests)
-
 [![CI](https://github.com/kamiliano1/reservation/actions/workflows/ci.yml/badge.svg)](https://github.com/kamiliano1/reservation/actions/workflows/ci.yml)
 
 Reservation Platform is a microservice-based system for booking places such as courts, rooms and desks.
@@ -101,21 +40,24 @@ are no foreign keys between them.
 
 ## Plan
 
-- [x] Postman collection for both `resource` and `booking` services
-- [x] GitHub Actions
-- [ ] Login using Keycloak, `userId` will be taken from the token, and only the owner will be able to cancel the
+- Login using Keycloak, `userId` will be taken from the token, and only the owner will be able to cancel the
   reservation
-- [ ] API gateway
-- [ ] Availability endpoint `GET /api/bookings/availability`, returns the available time slots for the specified
-  resource on
+- API gateway
   the specified date
-- [ ] Kafka with outbox:
+- Kafka with outbox:
     - Other services receive events regarding reservations.
     - The outbox: reservation status changes, and the event are recorded in a single transaction. In the event of an
       application failure, the event will not be lost.
     - The scheduled task sends any rows that were not sent and changes their status to `sent`. This guarantees that
       messages are sent at least once.
     - The recipient may receive duplicates.
+
+## Status
+
+- [x] Postman collection for both `resource` and `booking` services
+- [x] GitHub Actions
+- [x] Availability endpoint `GET /api/bookings/availability`, returns the available time slots for the specified
+  resource on
 
 ## Postman collection
 
@@ -427,67 +369,6 @@ curl -X GET http://localhost:8081/api/resources/1
 
 Update an existing resource.
 
-- [Reservation Platform](#reservation-platform)
-    - [Tech stack](#tech-stack)
-    - [Status](#status)
-    - [Architecture](#architecture)
-    - [Plan](#plan)
-    - [Postman collection](#postman-collection)
-    - [Limitations](#limitations)
-    - [Getting started](#getting-started)
-        - [Running with Docker](#running-with-docker)
-            - [Requirements](#requirements)
-            - [Configuration](#configuration)
-            - [Start](#start)
-            - [Checking that everything works](#checking-that-everything-works)
-            - [Quick test](#quick-test)
-            - [Stopping](#stopping)
-            - [Running the services without Docker (development)](#running-the-services-without-docker-development)
-            - [Troubleshooting](#troubleshooting)
-    - [Services](#services)
-        - [Resource](#resource)
-        - [Booking](#booking)
-    - [API](#api)
-        - [Endpoints](#endpoints)
-            - [GET /api/resources](#get-apiresources)
-                - [Example Request](#example-request)
-                - [Example Response](#example-response)
-                - [Status Codes](#status-codes)
-            - [POST /api/resources](#post-apiresources)
-                - [Request Body](#request-body)
-                - [Example Request](#example-request-1)
-                - [Example Response](#example-response-1)
-                - [Status Codes](#status-codes-1)
-            - [GET /api/resources/{id}](#get-apiresourcesid)
-                - [Example Request](#example-request-2)
-                - [Example Response](#example-response-2)
-                - [Status Codes](#status-codes-2)
-            - [PUT /api/resources/{id}](#put-apiresourcesid)
-                - [Example Request](#example-request-3)
-                - [Example Response](#example-response-3)
-                - [Status Codes](#status-codes-3)
-            - [DELETE /api/resources/{id}](#delete-apiresourcesid)
-                - [Example Request](#example-request-4)
-                - [Status Codes](#status-codes-4)
-            - [POST /api/bookings](#post-apibookings)
-                - [Request Body](#request-body-1)
-                - [Example Request](#example-request-5)
-                - [Example Response](#example-response-4)
-                - [Status Codes](#status-codes-5)
-            - [GET /api/bookings](#get-apibookings)
-                - [Example Request](#example-request-6)
-                - [Example Response](#example-response-5)
-                - [Status Codes](#status-codes-6)
-            - [DELETE /api/bookings/{id}](#delete-apibookingsid)
-                - [Example Request](#example-request-7)
-                - [Status Codes](#status-codes-7)
-            - [POST /api/bookings/{id}/confirm](#post-apibookingsidconfirm)
-                - [Example Request](#example-request-8)
-                - [Example Response](#example-response-6)
-                - [Status Codes](#status-codes-8)
-    - [Design decisions](#design-decisions)
-    - [Tests](#tests)
-
 | Parameter   | Type      | Required | Description                                                            |
 |-------------|-----------|----------|------------------------------------------------------------------------|
 | name        | string    | Yes      | Full display name                                                      |
@@ -649,7 +530,7 @@ displayed.
 Reservations are displayed in `content`. Invalid values specified for `page` and `size` are automatically corrected to
 their default values without displaying a message.
 
-| Parameters | Meaning                                                                                                        |
+| Parameter  | Meaning                                                                                                        |
 |------------|----------------------------------------------------------------------------------------------------------------|
 | status     | Allowed values: `PENDING`, `CONFIRMED`, `CANCELLED`, `EXPIRED`                                                 |
 | resourceId | ResourceId                                                                                                     |
@@ -711,6 +592,82 @@ curl -X GET -G http://localhost:8082/api/bookings -d userId=John -d resourceId=1
 {
   "detail": "Provided wrong 'sort' field: 'bookingName'. Allowed sort fields: startTime, endTime, status, id.",
   "instance": "/api/bookings",
+  "status": 400,
+  "title": "Bad Request"
+}
+```
+
+#### GET /api/bookings/availability
+
+Get booking availability for given `resourceId` and `date`. Both parameters are required.
+Response hours are in the time zone of the resource (see timezone in the response). Only `pending` and `confirmed`
+statuses block dates.
+Checking availability does not result in a reservation.
+
+| Parameter  | Meaning                                 |
+|------------|-----------------------------------------|
+| resourceId | ResourceId                              |
+| date       | In format `YYYY-MM-DD` ex. `2029-01-01` |
+
+##### Example Request
+
+```bash
+curl -X GET -G http://localhost:8082/api/bookings/availability -d resourceId=11 -d date=2029-01-01
+```
+
+##### Example Response
+
+```json
+{
+  "resourceId": 11,
+  "date": "2029-01-01",
+  "timezone": "UTC",
+  "availableSlots": [
+    {
+      "start": "08:00:00",
+      "end": "09:00:00"
+    },
+    {
+      "start": "14:00:00",
+      "end": "16:00:00"
+    }
+  ]
+}
+```
+
+When there are no available dates, `availableSlots` is empty.
+
+```json
+{
+  "resourceId": 48,
+  "date": "2029-01-04",
+  "timezone": "UTC",
+  "availableSlots": []
+}
+```
+
+##### Status Codes
+
+| Status | Meaning                                                          |
+|--------|------------------------------------------------------------------|
+| 200    | Request successful                                               |
+| 400    | Provided wrong value for parameter. Check detail for information |
+| 404    | Resource not found                                               |
+| 503    | Resource service is unavailable                                  |
+
+```json
+{
+  "detail": "Parameter for field 'resourceId' is missing.",
+  "instance": "/api/bookings/availability",
+  "status": 400,
+  "title": "Bad Request"
+}
+```
+
+```json
+{
+  "detail": "Provided wrong value 'abc' for field: 'resourceId'. Expected type: 'Long'.",
+  "instance": "/api/bookings/availability",
   "status": 400,
   "title": "Bad Request"
 }
@@ -858,4 +815,4 @@ Test groups in `booking`:
 - **Optimistic Locking:** Check the optimistic locking
 - **Http:** The tests verify the correct response code whether the data entered is correct or incorrect. Additionally,
   the response is verified to ensure it is correct based on the data provided. When creating a reservation,
-  the contents of the “Location” field are also verified. Reservations are sorted by `startTime` and then by `id`.
+  the contents of the `Location` field are also verified. Reservations are sorted by `startTime` and then by `id`.

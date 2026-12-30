@@ -10,7 +10,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +57,9 @@ public class BookingAvailabilityTest {
         when(resourceLookup
                 .getResource(11L))
                 .thenReturn(helper.resource(11L, 8, 16));
+        when(resourceLookup
+                .getResource(13L))
+                .thenReturn(helper.resource(13L, 0, 23, "Europe/Warsaw"));
         when(resourceLookup
                 .getResource(14L))
                 .thenReturn(helper.resource(14L, 0, 23));
@@ -156,29 +158,63 @@ public class BookingAvailabilityTest {
     void convertsBookingToResourceTimezone(String season, String date, List<AvailableSlot> expected) {
         // given
         when(resourceLookup
-                .getResource(13L))
-                .thenReturn(helper.resource(13L, 8, 16, "Europe/Warsaw"));
+                .getResource(18L))
+                .thenReturn(helper.resource(18L, 8, 16, "Europe/Warsaw"));
 
-        repository.save(helper.booking(13L, 9, 10, date, BookingStatus.CONFIRMED));
+        repository.save(helper.booking(18L, 9, 10, date, BookingStatus.CONFIRMED));
         // when
-        AvailabilityResponse result = service.getAvailability(13L, LocalDate.parse(date));
+        AvailabilityResponse result = service.getAvailability(18L, LocalDate.parse(date));
         // then
         assertThat(result.availableSlots()).containsExactlyElementsOf(expected);
 
     }
-    
+
+    @Test
+    void handlesDayWith23Hours() {
+        // given
+        repository.save(helper.booking(13L, 22, 23, "2029-03-25", BookingStatus.CONFIRMED));
+        // when
+        AvailabilityResponse result = service.getAvailability(13L, LocalDate.parse("2029-03-25"));
+        AvailabilityResponse resultNextDay = service.getAvailability(13L, LocalDate.parse("2029-03-26"));
+        // then
+        System.out.println(resultNextDay + " resultNextDay");
+        System.out.println(result + " result");
+        assertThat(result.availableSlots()).containsExactly(slot(0, 23));
+        assertThat(resultNextDay.availableSlots()).containsExactly(slot(1, 23));
+
+    }
+
+    static Stream<Arguments> longestDay() {
+        return Stream.of(
+                Arguments.of("Last hour of the same day", 21, 22, List.of(slot(0, 22)), List.of(slot(0, 23))),
+                Arguments.of("First hour of next day", 23, 24, List.of(slot(0, 23)), List.of(slot(1, 23)))
+        );
+    }
+
+    @ParameterizedTest(name = "{0} start {1} end {2} expected same day {3} expected next day {4}")
+    @MethodSource("longestDay")
+    void handlesDayWith25Hours(String season, int startTime, int endTime, List<AvailableSlot> expected, List<AvailableSlot> expectedNextDay) {
+        // given
+        repository.save(helper.booking(13L, startTime, endTime, "2029-10-28", BookingStatus.CONFIRMED));
+        // when
+        AvailabilityResponse result = service.getAvailability(13L, LocalDate.parse("2029-10-28"));
+        AvailabilityResponse resultNextDay = service.getAvailability(13L, LocalDate.parse("2029-10-29"));
+        // then
+        assertThat(result.availableSlots()).containsExactlyInAnyOrderElementsOf(expected);
+        assertThat(resultNextDay.availableSlots()).containsExactlyInAnyOrderElementsOf(expectedNextDay);
+
+    }
+
+
     @Test
     void whenBookedNextDayOfTimezone() {
         // given
-        when(resourceLookup
-                .getResource(14L))
-                .thenReturn(helper.resource(14L, 0, 23, "Europe/Warsaw"));
-        repository.save(helper.booking(14L, 22, 23, "2029-07-15", BookingStatus.CONFIRMED));
+        repository.save(helper.booking(13L, 22, 23, "2029-07-15", BookingStatus.CONFIRMED));
         // Start at 22:00 it's 00:00 resource time next day
         // End at 23:00 it's 01:00 resource time next day
         // when
-        AvailabilityResponse resultSameDay = service.getAvailability(14L, LocalDate.parse("2029-07-15"));
-        AvailabilityResponse resultNextDay = service.getAvailability(14L, LocalDate.parse("2029-07-16"));
+        AvailabilityResponse resultSameDay = service.getAvailability(13L, LocalDate.parse("2029-07-15"));
+        AvailabilityResponse resultNextDay = service.getAvailability(13L, LocalDate.parse("2029-07-16"));
         // then
         assertThat(resultSameDay.availableSlots()).containsExactly(slot(0, 23));
         assertThat(resultNextDay.availableSlots()).containsExactly(slot(1, 23));

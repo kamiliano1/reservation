@@ -31,7 +31,7 @@
         "header": [],
         "body": {
           "mode": "raw",
-          "raw": "{\r\n  \"name\": \"Conference Room\",\r\n  \"type\": \"MEETING_ROOM\",\r\n  \"hourlyPrice\": 100,\r\n  \"openTime\": \"14:00\",\r\n  \"closeTime\": \"15:00\",\r\n  \"timezone\": \"Europe/Warsaw\"\r\n}",
+          "raw": "{\r\n  \"name\": \"Conference Room\",\r\n  \"type\": \"MEETING_ROOM\",\r\n  \"hourlyPrice\": 100,\r\n  \"openTime\": \"10:00\",\r\n  \"closeTime\": \"18:00\",\r\n  \"timezone\": \"Europe/Warsaw\"\r\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -167,7 +167,49 @@
       "response": []
     },
     {
-      "name": "05 create booking",
+      "name": "05 check booking availability",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200 availability\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{bookingUrl}}/api/bookings/availability?resourceId={{resourceId}}&date={{bookingDate}}",
+          "host": [
+            "{{bookingUrl}}"
+          ],
+          "path": [
+            "api",
+            "bookings",
+            "availability"
+          ],
+          "query": [
+            {
+              "key": "resourceId",
+              "value": "{{resourceId}}"
+            },
+            {
+              "key": "date",
+              "value": "{{bookingDate}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 create booking",
       "event": [
         {
           "listen": "test",
@@ -190,7 +232,7 @@
         "header": [],
         "body": {
           "mode": "raw",
-          "raw": "{\r\n    \"userId\":\"John\",\r\n    \"resourceId\":{{resourceId}},\r\n    \"startTime\":\"2029-01-01T13:00:00Z\",\r\n    \"endTime\":\"2029-01-01T14:00:00Z\"\r\n}",
+          "raw": "{\r\n    \"userId\":\"John\",\r\n    \"resourceId\":{{resourceId}},\r\n    \"startTime\":\"{{bookingDate}}T13:00:00Z\",\r\n    \"endTime\":\"{{bookingDate}}T14:00:00Z\"\r\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -211,7 +253,7 @@
       "response": []
     },
     {
-      "name": "06 create booking same term",
+      "name": "07 create booking same term",
       "event": [
         {
           "listen": "test",
@@ -230,7 +272,7 @@
         "header": [],
         "body": {
           "mode": "raw",
-          "raw": "{\r\n    \"userId\":\"John\",\r\n    \"resourceId\":{{resourceId}},\r\n    \"startTime\":\"2029-01-01T13:00:00Z\",\r\n    \"endTime\":\"2029-01-01T14:00:00Z\"\r\n}",
+          "raw": "{\r\n    \"userId\":\"John\",\r\n    \"resourceId\":{{resourceId}},\r\n    \"startTime\":\"{{bookingDate}}T13:00:00Z\",\r\n    \"endTime\":\"{{bookingDate}}T14:00:00Z\"\r\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -251,7 +293,7 @@
       "response": []
     },
     {
-      "name": "07 confirm booking",
+      "name": "08 confirm booking",
       "event": [
         {
           "listen": "test",
@@ -284,7 +326,7 @@
       "response": []
     },
     {
-      "name": "08 get resources",
+      "name": "09 get resources",
       "event": [
         {
           "listen": "test",
@@ -315,7 +357,7 @@
       "response": []
     },
     {
-      "name": "09 search resources by status",
+      "name": "10 search resources by status",
       "event": [
         {
           "listen": "test",
@@ -352,7 +394,7 @@
       "response": []
     },
     {
-      "name": "10 cancel booking",
+      "name": "11 cancel booking",
       "event": [
         {
           "listen": "test",
@@ -384,7 +426,7 @@
       "response": []
     },
     {
-      "name": "11 delete resource",
+      "name": "12 delete resource",
       "event": [
         {
           "listen": "test",
@@ -431,6 +473,10 @@
     },
     {
       "key": "bookingId",
+      "value": ""
+    },
+    {
+      "key": "bookingDate",
       "value": ""
     }
   ]
