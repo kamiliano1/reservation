@@ -40,5 +40,16 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    container_name: keycloak
+    command: [ "start-dev","--import-realm" ]
+    volumes:
+      - ./docker/keycloak/realm-reservation.json:/opt/keycloak/data/import/realm-reservation.json:ro
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
+    ports:
+      - "8080:8080"
 volumes:
   postgres:

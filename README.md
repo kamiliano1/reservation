@@ -65,6 +65,12 @@ To test all endpoints, there is a Postman collection in the `docs/postman/collec
 that test both the `booking` and `resource` services. Simply import it and run it in Postman. Environment variables are
 already implemented, so no additional configuration is required. For proper operation, both services must be running.
 
+## Keycloak
+
+The developer configuration has been implemented in `start-dev`. The startup account credentials come from the
+environment variables `KC_BOOTSTRAP_ADMIN_USERNAME` and `KC_BOOTSTRAP_ADMIN_PASSWORD` , which must be specified. Two
+test users have been created: `admin` with the password `admin123` and `john` with the password `john123`.
+
 ## Limitations
 
 - Booking
