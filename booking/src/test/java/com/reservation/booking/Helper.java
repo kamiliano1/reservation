@@ -6,13 +6,17 @@ import com.reservation.booking.entity.Booking;
 import com.reservation.booking.entity.BookingStatus;
 import com.reservation.booking.entity.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.stereotype.Component;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 @Component
 public class Helper {
@@ -29,6 +33,10 @@ public class Helper {
         booking.setEndTime(time.plus(11, ChronoUnit.HOURS));
         booking.setStatus(status);
         return booking;
+    }
+
+    public SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor authenticated() {
+        return jwt();
     }
 
     public Booking booking(Long resourceId, long startTime, long endTime, BookingStatus status) {
