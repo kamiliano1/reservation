@@ -20,6 +20,12 @@ spring:
     web:
       pageable:
         max-page-size: 100
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8080/realms/reservation
+          jwk-set-uri: http://localhost:8080/realms/reservation/protocol/openid-connect/certs
 server:
   port: 8082
 booking:

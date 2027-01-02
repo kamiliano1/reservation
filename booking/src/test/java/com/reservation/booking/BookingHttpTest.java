@@ -74,6 +74,7 @@ public class BookingHttpTest {
                 .uri("/api/bookings")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(requestBody)
+                .with(helper.authenticated())
                 .exchange();
     }
 
@@ -81,6 +82,7 @@ public class BookingHttpTest {
         return tester.delete()
                 .uri("/api/bookings/" + id)
                 .contentType(MediaType.APPLICATION_JSON)
+                .with(helper.authenticated())
                 .exchange();
     }
 
@@ -88,6 +90,7 @@ public class BookingHttpTest {
         return tester.post()
                 .uri("/api/bookings/" + id + "/confirm")
                 .contentType(MediaType.APPLICATION_JSON)
+                .with(helper.authenticated())
                 .exchange();
     }
 
@@ -350,6 +353,7 @@ public class BookingHttpTest {
         // when
         MvcTestResult result = tester.get()
                 .uri("/api/bookings")
+                .with(helper.authenticated())
                 .exchange();
         // then
         assertThat(result)
@@ -360,5 +364,25 @@ public class BookingHttpTest {
                 .extracting(Objects::toString)
                 .containsExactly(id4.toString(), id1.toString(), id2.toString(), id3.toString());
 
+    }
+
+    @Test
+    void returns401forUnauthorized() {
+        // given + when
+        MvcTestResult result = tester.get()
+                .uri("/api/bookings")
+                .exchange();
+        // then
+        assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void returns200forUnauthorizedHealthCheck() {
+        // given + when
+        MvcTestResult result = tester.get()
+                .uri("/actuator/health")
+                .exchange();
+        // then
+        assertThat(result).hasStatus(HttpStatus.OK);
     }
 }

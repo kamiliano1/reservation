@@ -62,14 +62,15 @@ are no foreign keys between them.
 ## Postman collection
 
 To test all endpoints, there is a Postman collection in the `docs/postman/collection.json` folder. It contains 11 items
-that test both the `booking` and `resource` services. Simply import it and run it in Postman. Environment variables are
-already implemented, so no additional configuration is required. For proper operation, both services must be running.
+that test both the `booking` and `resource` services. Simply import it and run it in Postman. For proper operation, the
+environment variable `johnPassword` must be set to `john123`. For proper operation, both services must be running.
 
 ## Keycloak
 
 The developer configuration has been implemented in `start-dev`. The startup account credentials come from the
 environment variables `KC_BOOTSTRAP_ADMIN_USERNAME` and `KC_BOOTSTRAP_ADMIN_PASSWORD` , which must be specified. Two
 test users have been created: `admin` with the password `admin123` and `john` with the password `john123`.
+Both accounts can be used to generate the token required by the `booking` service.
 
 ## Limitations
 
@@ -104,8 +105,8 @@ Working Resource Service address: `RESOURCE_SERVICE_URL`
 - Copy `.env.example` to `.env`:
     - Windows: `copy .env.example .env`
     - Linux/Mac: `cp .env.example .env`
-- Set `POSTGRES_USER` and `POSTGRES_PASSWORD`. The `.env` file is not committed to the repository because it holds
-  sensitive data.
+- Set `POSTGRES_USER`, `POSTGRES_PASSWORD` `KC_BOOTSTRAP_ADMIN_USERNAME` and `KC_BOOTSTRAP_ADMIN_PASSWORD`. The `.env`
+  file is not committed to the repository because it holds sensitive data.
 
 #### Start
 
@@ -131,7 +132,7 @@ with Postman. In Windows PowerShell use `curl.exe` instead of `curl` (plain `cur
 
 **1. Create a resource**
 
-Postman: `POST http://localhost:8081/api/resources`
+Postman: `POST` http://localhost:8081/api/resources
 
 ```json
 {
@@ -150,7 +151,15 @@ curl:
 curl -X POST http://localhost:8081/api/resources -H "Content-Type: application/json" --data @docs/requests/create-resource.json
 ```
 
-**2. Book the resource**
+**2. Generate the token**
+To generate the token, you can use the command below or use the Postman collection, request name `00 Get New Token`.
+
+```bash
+
+curl -d "grant_type=password&client_id=reservation-client&username=john&password=john123" -X POST http://localhost:8080/realms/reservation/protocol/openid-connect/token
+```
+
+**3. Book the resource**
 
 Use the `id` returned in the previous response as `resourceId` and a date in the future. The booking must fit in the
 opening hours of the resource, in the resource's time zone.
@@ -172,7 +181,7 @@ curl:
 curl -X POST http://localhost:8082/api/bookings -H "Content-Type: application/json" --data @docs/requests/create-booking.json
 ```
 
-**3. Confirm the booking**
+**4. Confirm the booking**
 
 Replace `1` in the URL with the `id` of the booking returned in step 2. The request has no body.
 

@@ -8,6 +8,63 @@
   },
   "item": [
     {
+      "name": "00 Get New Token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"token\", pm.response.json().access_token);",
+              "pm.test(\"Status code is 200 for getting a token\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              ""
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "password"
+            },
+            {
+              "key": "client_id",
+              "value": "reservation-client"
+            },
+            {
+              "key": "username",
+              "value": "john"
+            },
+            {
+              "key": "password",
+              "value": "{{johnPassword}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{keycloakUrl}}/realms/reservation/protocol/openid-connect/token",
+          "host": [
+            "{{keycloakUrl}}"
+          ],
+          "path": [
+            "realms",
+            "reservation",
+            "protocol",
+            "openid-connect",
+            "token"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
       "name": "01 create resource",
       "event": [
         {
@@ -458,7 +515,21 @@
       "response": []
     }
   ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
   "variable": [
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8080"
+    },
     {
       "key": "resourceUrl",
       "value": "http://localhost:8081"
@@ -466,6 +537,10 @@
     {
       "key": "bookingUrl",
       "value": "http://localhost:8082\t"
+    },
+    {
+      "key": "bookingDate",
+      "value": "2029-10-10"
     },
     {
       "key": "resourceId",
@@ -476,7 +551,11 @@
       "value": ""
     },
     {
-      "key": "bookingDate",
+      "key": "johnPassword",
+      "value": ""
+    },
+    {
+      "key": "token",
       "value": ""
     }
   ]

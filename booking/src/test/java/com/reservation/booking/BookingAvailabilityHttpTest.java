@@ -62,6 +62,7 @@ public class BookingAvailabilityHttpTest {
                 .uri("/api/bookings/availability")
                 .param("resourceId", "6")
                 .param("date", "2029-01-01")
+                .with(helper.authenticated())
                 .exchange();
         assertThat(result).hasStatus(HttpStatus.OK);
         var body = assertThat(result).bodyJson();
@@ -86,6 +87,7 @@ public class BookingAvailabilityHttpTest {
                 .uri("/api/bookings/availability")
                 .param("resourceId", id.toString())
                 .param("date", "2029-01-01")
+                .with(helper.authenticated())
                 .exchange();
         // then
         assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
@@ -113,6 +115,7 @@ public class BookingAvailabilityHttpTest {
                 .uri("/api/bookings/availability")
                 .param("resourceId", id)
                 .param("date", date)
+                .with(helper.authenticated())
                 .exchange();
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(result).bodyJson()
@@ -130,6 +133,7 @@ public class BookingAvailabilityHttpTest {
         MvcTestResult result = tester.get()
                 .uri("/api/bookings/availability")
                 .param(param, value)
+                .with(helper.authenticated())
                 .exchange();
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(result).bodyJson()

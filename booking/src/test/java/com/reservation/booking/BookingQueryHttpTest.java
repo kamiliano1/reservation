@@ -50,6 +50,7 @@ public class BookingQueryHttpTest {
     void returnsErrorForInvalidRequest(String uri, int status, String expectedFragment) {
         MvcTestResult result = tester.get()
                 .uri(uri)
+                .with(helper.authenticated())
                 .exchange();
         assertThat(result).hasStatus(status);
         assertThat(result).bodyJson()
@@ -63,6 +64,7 @@ public class BookingQueryHttpTest {
         repository.save(helper.booking("John", 3L, BookingStatus.CONFIRMED));
         MvcTestResult result = tester.get()
                 .uri("/api/bookings")
+                .with(helper.authenticated())
                 .exchange();
         assertThat(result).hasStatus(HttpStatus.OK);
         var body = assertThat(result).bodyJson();
